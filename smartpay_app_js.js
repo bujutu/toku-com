@@ -460,6 +460,7 @@ settingsBtn.addEventListener("click", ()=> {
   page1.classList.add("hidden");
   page2.classList.remove("hidden");
   renderMethodList();
+  setEntryEditing(false);
 });
 
 // save button on page2
@@ -1056,12 +1057,24 @@ function afterEntriesChanged() {
 }
 
 // --- 設定画面の一覧 ---
+// ふだんは一覧を見るだけ。「編集」で編集モードにすると、各行を押して変更・削除でき、「＋ 新しく登録」が出る。
+// 「決定」は編集モードを終えて、上の決済手段の「決定」と同じく保存してトップへ戻る。
 const entryList = document.getElementById("entryList");
+const entryEditBtn = document.getElementById("entryEditBtn");
+let entryEditing = false;
+function setEntryEditing(on) {
+  entryEditing = on;
+  entryList.classList.toggle("editing", on);
+  entryEditBtn.classList.toggle("active", on);
+  entryEditBtn.textContent = on ? "編集中" : "編集";
+  renderEntryList();
+}
 function renderEntryList() {
   const list = loadStoreRates().sort((a, b) =>
     entryTitle(a).localeCompare(entryTitle(b), "ja") || methodDisplayName(a.methodId, a).localeCompare(methodDisplayName(b.methodId, b), "ja"));
+  const addRow = entryEditing ? `<button type="button" class="entry-add">＋ 新しく登録</button>` : "";
   if (list.length === 0) {
-    entryList.innerHTML = `<div class="entry-empty">まだ登録はありません</div>`;
+    entryList.innerHTML = (entryEditing ? "" : `<div class="entry-empty">まだ登録はありません。「編集」から登録できます</div>`) + addRow;
     return;
   }
   entryList.innerHTML = list.map(e => {
@@ -1072,16 +1085,23 @@ function renderEntryList() {
       + `<span class="entry-main"><span class="entry-store">${escapeHtml(entryTitle(e))}</span>`
       + (isRateRule(e) ? "" : `<span class="entry-method">${escapeHtml(methodDisplayName(e.methodId, e))}</span>`) + state
       + (e.comment ? `<span class="entry-comment">${escapeHtml(e.comment)}</span>` : "")
-      + `</span><span class="entry-rate">${e.rate}%</span></button>`;
-  }).join("");
+      + `</span><span class="entry-rate">${e.rate}%</span>`
+      + (entryEditing ? `<span class="entry-edit">変更 ›</span>` : "") + `</button>`;
+  }).join("") + addRow;
 }
 entryList.addEventListener("click", (e) => {
+  if (!entryEditing) return;
+  if (e.target.closest(".entry-add")) { openEntryDialog(null, ""); return; }
   const row = e.target.closest(".entry-row");
   if (!row) return;
   const entry = loadStoreRates().find(x => x.id === row.dataset.id);
   if (entry) openEntryDialog(entry);
 });
-document.getElementById("entryAddBtn").addEventListener("click", () => openEntryDialog(null, ""));
+entryEditBtn.addEventListener("click", () => setEntryEditing(!entryEditing));
+document.getElementById("entryDoneBtn").addEventListener("click", () => {
+  setEntryEditing(false);
+  saveBtn.click();
+});
 
 // 検索結果の「この店の還元率を自分で登録する」
 resultDiv.addEventListener("click", (e) => {

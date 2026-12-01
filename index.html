@@ -90,6 +90,10 @@
     .entry-open { margin-top: 14px; }
     .hint { font-size: 13px; color: #555; margin: -4px 0 8px; }
     .entry-list { margin-bottom: 4px; }
+    .entry-list:not(.editing) .entry-row { cursor: default; }
+    .entry-edit { font-size: 12px; color: #1366d6; white-space: nowrap; }
+    .entry-add { width: 100%; background: white; color: #1366d6; border: 1px dashed #1366d6; padding: 10px; margin: 0 0 6px; border-radius: 6px; font-size: 15px; }
+    #entryEditBtn.active { background: #0b4fa8; }
     .entry-empty { font-size: 13px; color: #777; padding: 8px 0; }
     .entry-row { display: flex; align-items: center; gap: 10px; width: 100%; background: white; color: #111; text-align: left; padding: 10px 8px; margin: 0 0 6px; border-radius: 6px; font-size: 15px; }
     .entry-main { flex: 1; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; }
@@ -169,7 +173,10 @@
     <h3>店舗ごとの還元率</h3>
     <p class="hint">「この店ではこの支払方法が◯%」を自分で登録できます。条件しだいで還元率が上がる場合（例: 7%が自分の条件では20%）は、同じ還元率の店すべてにまとめて設定することもできます。検索結果では、登録した還元率が優先して表示されます。</p>
     <div id="entryList" class="entry-list" aria-label="自分で登録した還元率"></div>
-    <button id="entryAddBtn" class="small">登録する</button>
+    <div style="display:flex; gap:8px; margin-top:8px;">
+      <button id="entryEditBtn">編集</button>
+      <button id="entryDoneBtn">決定</button>
+    </div>
 
     <h3>アプリの更新</h3>
     <button id="clearCacheBtn" class="small secondary">アップデート</button>

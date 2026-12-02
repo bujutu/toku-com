@@ -358,31 +358,24 @@ function renderMethodList() {
   methodList.innerHTML = display.map(m => {
     const checked = selected.includes(m.id) ? "checked" : "";
     const cr = customRates[m.id];
+    // 左半分（チェック＋名前）を押すとチェックが切り替わり、右半分を押すと還元率の設定を開く
     return `
-      <label data-id="${m.id}" class="method-row">
-        <input type="checkbox" value="${m.id}" ${checked}>
-        <span class="name" data-open="1">${m.name}</span>
-        ${cr != null ? `<span class="rate" data-open="1">(${cr}% 設定中)</span>` : `<span class="rate" data-open="1"></span>`}
-      </label>
+      <div class="method-row" data-id="${m.id}">
+        <label class="mr-check">
+          <input type="checkbox" value="${m.id}" ${checked}>
+          <span class="name">${m.name}</span>
+        </label>
+        <button type="button" class="mr-rate${cr != null ? " set" : ""}" data-id="${m.id}"
+          aria-label="${m.name}の還元率を設定">${cr != null ? `${cr}%（自分の設定）` : "還元率 ›"}</button>
+      </div>
     `;
   }).join("");
-  // attach click handler is via delegation below
 }
 
-// click delegation for methodList to open dialog when label is clicked
+// 行の右半分 → その決済手段の還元率設定ダイアログ
 methodList.addEventListener("click", (e) => {
-  const label = e.target.closest("label");
-  if (!label) return;
-
-  // チェックボックスは普通に動かす
-  if (e.target.tagName.toLowerCase() === "input") return;
-
-  // 文字・還元率部分をクリック → チェック切り替えを止めてダイアログを開く
-  if (e.target.dataset.open === "1") {
-    e.preventDefault();  // チェックが変わらないようにする
-    const id = label.dataset.id;
-    openDialogFor(id);
-  }
+  const btn = e.target.closest(".mr-rate");
+  if (btn) openDialogFor(btn.dataset.id);
 });
 
 // チェックの変更は、その都度 draftSelection に反映する

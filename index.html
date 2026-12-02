@@ -29,46 +29,23 @@
     button.secondary { background:#666; }
     .result { margin-top: 20px; background: white; padding: 12px; border-radius: 8px; min-height:40px; }
     .hidden { display: none; }
-    .method-list label {
-      display: flex;
-      align-items: center;
-      background: white;
-      padding: 10px 8px;
-      margin-bottom: 6px;
-      border-radius: 6px;
-      width: 100%;
-      box-sizing: border-box;
-    }
-    
-    /* チェックボックスは絶対に横幅を取らない */
-    .method-list input[type="checkbox"] {
-      flex-shrink: 0;
-      margin-right: 10px;
-      width: auto;      /* ← これが重要 */
-      min-width: 20px;  /* ← スマホで潰れないように固定 */
-      height: 20px;
-    }
-    
-    /* 名前は「中央の伸びる領域」にする */
-    .method-list .name {
-      flex: 1;
-      text-align: left;
-      white-space: normal;
-      word-break: break-word;
-      line-height: 1.3;
-    }
-    
-    /* 還元率表示は右に固定 */
-    .method-list .rate {
-      flex-shrink: 0;
-      margin-left: 10px;
-      color: red;
-      font-size: 13px;
-      white-space: nowrap;
-      text-align: right;
-    }
+    /* 設定画面：項目ごとにカードで分け、上の帯の色で区別する */
+    .set-card { background: white; border-radius: 10px; padding: 4px 12px 12px; margin-top: 16px; border-top: 5px solid #1366d6; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .set-card h3 { margin: 10px 0 4px; display: flex; align-items: center; gap: 8px; }
+    .set-card .badge { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: #1366d6; color: white; font-size: 14px; flex-shrink: 0; }
+    .set-card .hint { margin: 0 0 10px; }
+    .set-rates { border-top-color: #e08a00; }
+    .set-rates .badge { background: #e08a00; }
+    .set-rates .entry-row, .set-rates .entry-add { background: #fff8ec; }
+    .set-app { border-top-color: #888; }
 
-
+    /* 持っている決済手段の行：左半分 = チェックの切り替え、右半分 = その決済手段の還元率設定 */
+    .method-row { display: flex; align-items: stretch; background: #f2f6fc; border-radius: 6px; margin-bottom: 6px; overflow: hidden; }
+    .method-row .mr-check { flex: 1 1 58%; display: flex; align-items: center; padding: 12px 8px; cursor: pointer; min-width: 0; }
+    .method-row input[type="checkbox"] { flex-shrink: 0; margin: 0 10px 0 0; width: 22px; height: 22px; }
+    .method-row .name { flex: 1; text-align: left; word-break: break-word; line-height: 1.3; }
+    .method-row .mr-rate { flex: 0 0 42%; width: auto; margin: 0; border-radius: 0; border-left: 1px solid #d6dde8; background: transparent; color: #666; font-size: 13px; padding: 8px; text-align: right; }
+    .method-row .mr-rate.set { color: red; font-weight: bold; }
 
     .cash-only { display: inline-block; background: #eee; color: #333; font-weight: bold; padding: 4px 12px; border-radius: 6px; }
     .campaign { display: inline-block; background: #fff3cd; color: #8a5a00; font-size: 12px; padding: 1px 6px; border-radius: 4px; margin-left: 4px; }
@@ -163,24 +140,31 @@
 
   <!-- Page 2 -->
   <div id="page2" class="container hidden">
-    <h3>お持ちの決済手段を選択</h3>
-    <div id="methodList" class="method-list" aria-label="決済手段一覧"></div>
+    <section class="set-card set-own">
+      <h3><span class="badge">1</span>持っている決済手段</h3>
+      <p class="hint">チェックを入れた決済手段で還元率を比べます。行の右側を押すと、その決済手段の還元率を全店まとめて変えられます。</p>
+      <div id="methodList" class="method-list" aria-label="決済手段一覧"></div>
+      <div style="display:flex; gap:8px; margin-top:8px;">
+        <button id="showMoreBtn">詳細を表示</button>
+        <button id="saveBtn">決定</button>
+      </div>
+    </section>
 
-    <div style="display:flex; gap:8px; margin-top:8px;">
-      <button id="showMoreBtn">詳細を表示</button>
-      <button id="saveBtn">決定</button>
-    </div>
-    <h3>店舗ごとの還元率</h3>
-    <p class="hint">「この店ではこの支払方法が◯%」を自分で登録できます。条件しだいで還元率が上がる場合（例: 7%が自分の条件では20%）は、同じ還元率の店すべてにまとめて設定することもできます。検索結果では、登録した還元率が優先して表示されます。</p>
-    <div id="entryList" class="entry-list" aria-label="自分で登録した還元率"></div>
-    <div style="display:flex; gap:8px; margin-top:8px;">
-      <button id="entryEditBtn">編集</button>
-      <button id="entryDoneBtn">決定</button>
-    </div>
+    <section class="set-card set-rates">
+      <h3><span class="badge">2</span>店舗ごとの還元率</h3>
+      <p class="hint">「この店ではこの支払方法が◯%」を自分で登録できます。条件しだいで還元率が上がる場合（例: 7%が自分の条件では20%）は、同じ還元率の店すべてにまとめて設定できます。検索結果では、ここで登録した還元率が優先されます。</p>
+      <div id="entryList" class="entry-list" aria-label="自分で登録した還元率"></div>
+      <div style="display:flex; gap:8px; margin-top:8px;">
+        <button id="entryEditBtn">編集</button>
+        <button id="entryDoneBtn">決定</button>
+      </div>
+    </section>
 
-    <h3>アプリの更新</h3>
-    <button id="clearCacheBtn" class="small secondary">アップデート</button>
-    <div id="clearStatus" style="margin-top:8px; color:green;"></div>
+    <section class="set-card set-app">
+      <h3>アプリの更新</h3>
+      <button id="clearCacheBtn" class="small secondary">アップデート</button>
+      <div id="clearStatus" style="margin-top:8px; color:green;"></div>
+    </section>
   </div>
 
   <!-- Modal area -->

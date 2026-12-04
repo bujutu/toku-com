@@ -1174,11 +1174,18 @@ document.getElementById("clearCacheBtn").addEventListener("click", async () => {
       }
     });
 
-    // 4) 還元率データをスプレッドシートから取り直す
+    // 4) アプリ本体をサーバーから取り直し、ブラウザのHTTPキャッシュに残った古い版を置き換える
+    //    （Service Worker と Caches API を消しても、HTTPキャッシュは残るため）
+    await Promise.all(["./", "./index.html", "./smartpay_app_js.js", "./sw.js"]
+      .map(u => fetch(u, { cache: "reload" }).catch(() => null)));
+
+    // 5) 還元率データをスプレッドシートから取り直す
     await refreshData();
+    // 6) 新しいアプリで開き直す（画面に出ているのは古い版のままなので）
     status.textContent = offlineDataDate
-      ? "アプリは更新しましたが、還元率データを取得できませんでした。通信環境を確認してください。"
-      : "アプリと還元率データを更新しました！画面を再読み込みしてください。";
+      ? "アプリは更新しましたが、還元率データを取得できませんでした。再読み込みします…"
+      : "アプリと還元率データを更新しました。再読み込みします…";
+    setTimeout(() => location.reload(), offlineDataDate ? 2500 : 800);
   } catch (e) {
     status.textContent = "エラーが発生しました: " + e;
   }

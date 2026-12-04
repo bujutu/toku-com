@@ -3,7 +3,8 @@
 // 還元率データ（Googleスプレッドシート）はここでは扱わず、アプリ側が localStorage に保存する。
 //
 // APP_SHELL のファイル構成を変えたときは CACHE の番号を上げること。
-const CACHE = "tokucom-v1";
+// v2: ネットワーク取得時にブラウザのHTTPキャッシュを使わず、毎回サーバーに最新か確認するようにした。
+const CACHE = "tokucom-v2";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -44,7 +45,11 @@ async function networkFirst(request) {
   const cache = await caches.open(CACHE);
   const cached = await cache.match(request, { ignoreSearch: true });
 
-  const network = fetch(request).then(response => {
+  // ブラウザのHTTPキャッシュ（GitHub Pages は最大10分）に古いJSが残っていても使わないよう、
+  // 毎回サーバーに確認する（変わっていなければ 304 で中身は送られないので軽い）。
+  // 画面遷移のリクエストは init を付けて作り直せないので、URL から作る。
+  const fresh = new Request(request.url, { cache: "no-cache", credentials: "same-origin" });
+  const network = fetch(fresh).then(response => {
     if (response.ok) cache.put(request, response.clone()).catch(() => {});
     return response;
   });

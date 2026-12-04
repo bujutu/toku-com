@@ -782,13 +782,14 @@ const MAX_COMMENT = 200;
 //  entry 番号の調べ方: フォームの ⋮ →「事前入力した URL を取得」で各欄に適当な値を入れて「リンクを取得」。
 //  URL の entry.123456789=… の数字が各質問の番号。
 const SHARE_FORM = {
-  action: "",           // 例: "https://docs.google.com/forms/d/e/XXXXXXXX/formResponse"
+  // Googleフォーム「お得コンパス 還元率情報」（https://forms.gle/AdsATv7qnFUGwbQX8）
+  action: "https://docs.google.com/forms/d/e/1FAIpQLSccQnu6vok7rDsEppMJw-36VZ3Y9kf4svjF0UMhHySGEFZniQ/formResponse",
   fields: {
-    store: "",          // 店舗名           例: "entry.123456789"
-    method: "",         // 支払方法
-    rate: "",           // 還元率（%）
-    comment: "",        // コメント
-    current: ""         // 登録時のアプリの表示（シートの値）
+    store: "entry.687730820",    // 店舗名
+    method: "entry.1467302211",  // 支払方法
+    rate: "entry.66530975",      // 還元率
+    comment: "entry.1482936080", // コメント
+    current: "entry.1813193749"  // 登録時のアプリの表示
   }
 };
 const SHARE_ENABLED = Boolean(SHARE_FORM.action);

@@ -32,10 +32,9 @@
     /* 設定画面：項目ごとにカードで分け、上の帯の色で区別する */
     .set-card { background: white; border-radius: 10px; padding: 4px 12px 12px; margin-top: 16px; border-top: 5px solid #1366d6; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
     .set-card h3 { margin: 10px 0 4px; display: flex; align-items: center; gap: 8px; }
-    .set-card .badge { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: #1366d6; color: white; font-size: 14px; flex-shrink: 0; }
+    .set-card .optional { font-size: 12px; font-weight: normal; color: #8a5a00; background: #fff3dc; border-radius: 4px; padding: 1px 6px; }
     .set-card .hint { margin: 0 0 10px; }
     .set-rates { border-top-color: #e08a00; }
-    .set-rates .badge { background: #e08a00; }
     .set-rates .entry-row, .set-rates .entry-add { background: #fff8ec; }
     .set-app { border-top-color: #888; }
 
@@ -141,8 +140,8 @@
   <!-- Page 2 -->
   <div id="page2" class="container hidden">
     <section class="set-card set-own">
-      <h3><span class="badge">1</span>持っている決済手段</h3>
-      <p class="hint">チェックを入れた決済手段で還元率を比べます。行の右側を押すと、その決済手段の還元率を全店まとめて変えられます。</p>
+      <h3>持っている決済手段</h3>
+      <p class="hint">チェックを入れた決済手段で還元率を比べます。行の右側を押すと、その決済手段の還元率を全店まとめて変えられます（任意）。</p>
       <div id="methodList" class="method-list" aria-label="決済手段一覧"></div>
       <div style="display:flex; gap:8px; margin-top:8px;">
         <button id="showMoreBtn">詳細を表示</button>
@@ -151,8 +150,8 @@
     </section>
 
     <section class="set-card set-rates">
-      <h3><span class="badge">2</span>店舗ごとの還元率</h3>
-      <p class="hint">「この店ではこの支払方法が◯%」を自分で登録できます。条件しだいで還元率が上がる場合（例: 7%が自分の条件では20%）は、同じ還元率の店すべてにまとめて設定できます。検索結果では、ここで登録した還元率が優先されます。</p>
+      <h3>店舗ごとの還元率<span class="optional">任意</span></h3>
+      <p class="hint">登録しなくても、アプリに載っている還元率で比べられます。「この店ではこの支払方法が◯%」と自分で分かっているときに登録してください。条件しだいで還元率が上がる場合（例: 7%が自分の条件では20%）は、同じ還元率の店すべてにまとめて設定できます。検索結果では、ここで登録した還元率が優先されます。</p>
       <div id="entryList" class="entry-list" aria-label="自分で登録した還元率"></div>
       <div style="display:flex; gap:8px; margin-top:8px;">
         <button id="entryEditBtn">編集</button>

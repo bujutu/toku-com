@@ -693,7 +693,7 @@ async function doSearch() {
 
   resultDiv.classList.remove("hidden");
   resultDiv.innerHTML = noticeHtml(input, isFuzzyMatch) + `<strong>${escapeHtml(matchedName)}</strong><br><br>` + displayList.join("<br>")
-    + `<button type="button" class="small secondary entry-open" data-store="${escapeHtml(matchedName)}">この店の還元率を自分で登録する</button>`
+    + `<button type="button" class="small secondary entry-open" data-store="${escapeHtml(matchedName)}">この店の還元率を登録する</button>`
     + recommendHtml;
 }
 
@@ -1103,7 +1103,7 @@ document.getElementById("entryDoneBtn").addEventListener("click", () => {
   saveBtn.click();
 });
 
-// 検索結果の「この店の還元率を自分で登録する」
+// 検索結果の「この店の還元率を登録する」
 resultDiv.addEventListener("click", (e) => {
   const btn = e.target.closest(".entry-open");
   if (btn) openEntryDialog(null, btn.dataset.store);

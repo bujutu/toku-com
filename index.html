@@ -21,8 +21,9 @@
   <title>お得コンパス</title>
   <link rel="canonical" href="https://tokucom.jp/" />
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", Meiryo, sans-serif; padding-bottom: 60px; margin: 0; background: #f7f7f7; color:#111; }
-    header { background: #1366d6; color: white; padding: 16px; text-align: center; font-size: 20px; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", Meiryo, sans-serif; margin: 0; background: #f7f7f7; color:#111; }
+    header { background: #1366d6; color: white; padding: 16px; text-align: center; font-size: 20px; line-height: 28px; }
+    header a { color: white; text-decoration: none; }
     .container { padding: 16px; max-width: 720px; margin: 0 auto; }
     input, button { width: 100%; padding: 12px; margin-top: 8px; border-radius: 8px; border: 1px solid #ccc; font-size: 16px; box-sizing: border-box; }
     button { background: #1366d6; color: white; border: none; cursor: pointer; }
@@ -113,20 +114,16 @@
       background: #eee;
     }
 
-    .footer {
-      text-align: center;
-      background: #f5f5f5;
-      padding: 8px 0;
-      border-top: 1px solid #ddd;
-      font-size: 14px;
-    }
-    .footer-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; padding: 0 8px; }
-    .footer-links a { white-space: nowrap; }
+    /* 共通フッター（全ページ同じ） */
+    .footer { background: #fff; border-top: 1px solid #e6e8ec; padding: 20px 16px; margin-top: 32px; font-size: 13px; line-height: 1.6; }
+    .footer-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; }
+    .footer-links a { color: #555; text-decoration: none; white-space: nowrap; }
+    .footer-links a:hover { color: #1366d6; }
 
   </style>
 </head>
 <body>
-  <header>お得コンパス</header>
+  <header><a href="/">お得コンパス</a></header>
 
   <!-- Page 1 -->
   <div id="page1" class="container">
@@ -229,12 +226,12 @@
   </script>
 
   <footer class="footer">
-    <div class="footer-title">トクコム</div>
     <nav class="footer-links">
-      <a href="./how-to.html">使い方</a>
-      <a href="./articles/">記事一覧</a>
-      <a href="./privacypolicy.html">プライバシーポリシー</a>
-      <a href="./contact.html">お問い合わせ</a>
+      <a href="/">トクコム</a>
+      <a href="/articles/">記事一覧</a>
+      <a href="/how-to.html">使い方</a>
+      <a href="/privacypolicy.html">プライバシーポリシー</a>
+      <a href="/contact.html">お問い合わせ</a>
     </nav>
   </footer>
 </body>

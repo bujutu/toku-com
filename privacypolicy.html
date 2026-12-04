@@ -36,6 +36,8 @@
         border-top: 1px solid #ddd;
         font-size: 14px;
       }
+    .footer-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; padding: 0 8px; }
+    .footer-links a { white-space: nowrap; }
     </style>
   </head>
   
@@ -113,10 +115,12 @@
     </div>
 
     <footer class="footer">
-      <a href="./">トップページへ戻る</a> |
-      <a href="./how-to.html">使い方</a> |
-      <a href="./articles/">記事一覧</a> |
-      <a href="./contact.html">お問い合わせ</a>
+      <nav class="footer-links">
+        <a href="./">トップページへ戻る</a>
+        <a href="./how-to.html">使い方</a>
+        <a href="./articles/">記事一覧</a>
+        <a href="./contact.html">お問い合わせ</a>
+      </nav>
     </footer>
 
   </body>

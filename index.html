@@ -120,6 +120,8 @@
       border-top: 1px solid #ddd;
       font-size: 14px;
     }
+    .footer-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; padding: 0 8px; }
+    .footer-links a { white-space: nowrap; }
 
   </style>
 </head>
@@ -206,7 +208,7 @@
     </label>
     <div id="entryShareWrap" class="hidden">
       <label class="share-row"><input type="checkbox" id="entryShare">運営者に共有する</label>
-      <div class="share-note">店舗名・支払方法・還元率・コメントが運営者に届きます（名前やメールアドレスは送られません）。確認できたら、お得コンパスのデータに反映します。</div>
+      <div class="share-note">店舗名・支払方法・還元率・コメントが運営者に届きます（名前やメールアドレスは送られません）。確認できたら、トクコムのデータに反映します。</div>
     </div>
     <div id="entryStatus" class="entry-status" role="alert"></div>
     <div style="display:flex; gap:8px;">
@@ -228,10 +230,12 @@
 
   <footer class="footer">
     <div class="footer-title">トクコム</div>
-    <a href="./how-to.html">使い方　</a> |
-    <a href="./articles/">　記事一覧　</a> |
-    <a href="./privacypolicy.html">　プライバシーポリシー　</a> |
-    <a href="./contact.html">　お問い合わせ</a>
+    <nav class="footer-links">
+      <a href="./how-to.html">使い方</a>
+      <a href="./articles/">記事一覧</a>
+      <a href="./privacypolicy.html">プライバシーポリシー</a>
+      <a href="./contact.html">お問い合わせ</a>
+    </nav>
   </footer>
 </body>
 </html>

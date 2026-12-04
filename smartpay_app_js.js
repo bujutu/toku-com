@@ -768,17 +768,17 @@ resultDiv.addEventListener("click", (e) => {
 //  methodId   : methods の id。一覧にない支払方法は "other:<名前>"（methodName に名前）
 //  scope      : "store" この店だけ / "rate" この支払方法でシートの値が baseRate% の店すべて
 //               （例: Olive の 7% が自分の条件では 20% → 「Olive が 7% の店すべて」を 20% に）
-//  share      : 「作成者に共有する」にチェックがあるか
+//  share      : 「運営者に共有する」にチェックがあるか
 //  shareState : "" 未送信 / "pending" 送信待ち（通信できなかった） / "sent" 送信済み
 //  sentKey    : 最後に送った内容。内容を変えて保存し直したときだけ再送する。
 const STORE_RATES_KEY = "storeRates";
 const OTHER_METHOD = "__other";
 const MAX_COMMENT = 200;
 
-// --- 共有（作成者への通知） ---
+// --- 共有（運営者への通知） ---
 // 共有にチェックがあると、内容を Googleフォームに送信する。フォームの「新しい回答のメール通知」で運営者に届く。
 // フォームを作ったら、action（…/formResponse）と各質問の entry 番号を入れる。action が空のあいだは
-// 「作成者に共有する」のチェック欄を出さない（自分用の登録はそのまま使える）。
+// 「運営者に共有する」のチェック欄を出さない（自分用の登録はそのまま使える）。
 //  entry 番号の調べ方: フォームの ⋮ →「事前入力した URL を取得」で各欄に適当な値を入れて「リンクを取得」。
 //  URL の entry.123456789=… の数字が各質問の番号。
 const SHARE_FORM = {
@@ -842,11 +842,13 @@ function sharePayload(entry) {
   const record = findStoreRecord(entry.store);
   const current = record && !String(entry.methodId).startsWith("other:") ? sheetRate(record, entry.methodId) : null;
   return {
-    store: isRateRule(entry) ? `${entry.store}（${entryTitle(entry)}に適用）` : entry.store,
+    // 「◯%の店すべて」は店名を入れず、適用範囲だけを書く
+    store: isRateRule(entry) ? `${methodDisplayName(entry.methodId, entry)}が${entry.baseRate}%の店すべてに適用` : entry.store,
     method: methodDisplayName(entry.methodId, entry),
     rate: String(entry.rate),
     comment: entry.comment || "",
-    current: !record ? "シートにない店舗" : current != null ? `${current}%` : "シートに値なし"
+    // 数値のみ（%なし）。シートにない店・値がない支払方法は空欄
+    current: isRateRule(entry) ? String(entry.baseRate) : current != null ? String(current) : ""
   };
 }
 

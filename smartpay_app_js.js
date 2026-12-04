@@ -358,31 +358,24 @@ function renderMethodList() {
   methodList.innerHTML = display.map(m => {
     const checked = selected.includes(m.id) ? "checked" : "";
     const cr = customRates[m.id];
+    // 左半分（チェック＋名前）を押すとチェックが切り替わり、右半分を押すと還元率の設定を開く
     return `
-      <label data-id="${m.id}" class="method-row">
-        <input type="checkbox" value="${m.id}" ${checked}>
-        <span class="name" data-open="1">${m.name}</span>
-        ${cr != null ? `<span class="rate" data-open="1">(${cr}% 設定中)</span>` : `<span class="rate" data-open="1"></span>`}
-      </label>
+      <div class="method-row" data-id="${m.id}">
+        <label class="mr-check">
+          <input type="checkbox" value="${m.id}" ${checked}>
+          <span class="name">${m.name}</span>
+        </label>
+        <button type="button" class="mr-rate${cr != null ? " set" : ""}" data-id="${m.id}"
+          aria-label="${m.name}の基本還元率を設定">${cr != null ? `${cr}%（設定中）` : "基本還元率 ›"}</button>
+      </div>
     `;
   }).join("");
-  // attach click handler is via delegation below
 }
 
-// click delegation for methodList to open dialog when label is clicked
+// 行の右半分 → その決済手段の還元率設定ダイアログ
 methodList.addEventListener("click", (e) => {
-  const label = e.target.closest("label");
-  if (!label) return;
-
-  // チェックボックスは普通に動かす
-  if (e.target.tagName.toLowerCase() === "input") return;
-
-  // 文字・還元率部分をクリック → チェック切り替えを止めてダイアログを開く
-  if (e.target.dataset.open === "1") {
-    e.preventDefault();  // チェックが変わらないようにする
-    const id = label.dataset.id;
-    openDialogFor(id);
-  }
+  const btn = e.target.closest(".mr-rate");
+  if (btn) openDialogFor(btn.dataset.id);
 });
 
 // チェックの変更は、その都度 draftSelection に反映する
@@ -403,7 +396,9 @@ function openDialogFor(id) {
   const m = methods.find(x=>x.id===id);
   const customRates = loadCustomRates();
   const current = customRates[id];
-  dialogContent.innerHTML = `<strong>${m.name}</strong><div style="margin-top:8px; color:#555;">現在の設定: ${current != null ? current + '%' : 'デフォルト'}</div>`;
+  dialogContent.innerHTML = `<strong>${escapeHtml(m.name)} の基本還元率</strong>`
+    + `<div style="margin-top:8px; color:#555;">現在: ${current != null ? current + '%（設定中）' : '未設定（アプリの還元率を使用）'}</div>`
+    + `<div style="margin-top:6px; font-size:12px; color:#666;">ふだんの店での還元率です。アプリの還元率のほうが高い店（特典のある店など）では、そちらを使います。</div>`;
   dialogInput.value = current != null ? String(current) : "";
   overlay.classList.remove("hidden");
   dialog.classList.remove("hidden");
@@ -460,6 +455,7 @@ settingsBtn.addEventListener("click", ()=> {
   page1.classList.add("hidden");
   page2.classList.remove("hidden");
   renderMethodList();
+  setEntryEditing(false);
 });
 
 // save button on page2
@@ -528,6 +524,14 @@ function buildSearchIndex() {
     }
     return { record, name, variants: [...variants] };
   });
+  // 自分で登録した店のうちシートにないものも検索できるようにする
+  const known = new Set(searchIndex.map(e => normalizeName(e.name)));
+  for (const entry of loadStoreRates().filter(e => !isRateRule(e))) {
+    const n = normalizeName(entry.store);
+    if (known.has(n)) continue;
+    known.add(n);
+    searchIndex.push({ record: { "店舗名": entry.store, __userOnly: true }, name: entry.store, variants: [[n, 1]] });
+  }
 }
 
 // 入力に近い順に [{record, name, score}] を返す（同点はシートの並び順）
@@ -564,6 +568,29 @@ function noticeHtml(input, isFuzzyMatch) {
     html += `<div style="font-size:13px; color:#8a5a00; margin-bottom:6px;">「${escapeHtml(input)}」に近い店舗を表示しています</div>`;
   }
   return html;
+}
+
+// シートに書かれた、店舗×決済手段の還元率（数値がなければ null）
+function sheetRate(record, methodId) {
+  const names = columnMap[methodId] || [];
+  for (const nm of names) {
+    for (const key of Object.keys(record)) {
+      if (normalizeText(key) === normalizeText(nm)) {
+        const v = record[key];
+        if (v && v.match(/[\d.]+/)) return parseFloat(v);
+      }
+    }
+  }
+  // try to find key that includes method name
+  for (const key of Object.keys(record)) {
+    for (const nm of names) {
+      if (normalizeText(key).includes(normalizeText(nm))) {
+        const v = record[key];
+        if (v && v.match(/[\d.]+/)) return parseFloat(v);
+      }
+    }
+  }
+  return null;
 }
 
 // --- search handling ---
@@ -614,29 +641,7 @@ async function doSearch() {
 
   function lookupRate(record, methodId) {
     const custom = customRates[methodId];
-    const names = columnMap[methodId] || [];
-    function getCsvValue(){
-      for (const nm of names) {
-        for (const key of Object.keys(record)) {
-          if (normalizeText(key) === normalizeText(nm)) {
-            const v = record[key];
-            if (v && v.match(/[\d.]+/)) return parseFloat(v);
-          }
-        }
-      }
-      // try to find key that includes method name
-      for (const key of Object.keys(record)) {
-        for (const nm of names) {
-          if (normalizeText(key).includes(normalizeText(nm))) {
-            const v = record[key];
-            if (v && v.match(/[\d.]+/)) return parseFloat(v);
-          }
-        }
-      }
-      return null;
-    }
-    const csvValue = getCsvValue();
-    
+    const csvValue = sheetRate(record, methodId);
     if (custom == null) return csvValue;
     if (csvValue == null) {
       return null;
@@ -644,46 +649,56 @@ async function doSearch() {
     if (csvValue === 0) {
       return 0;
     }
-    return custom;
+    // 基本還元率は「ふだんの店」の値。特典で高くなっている店（コンビニ7%など）を下げないよう、高いほうを使う。
+    // 特定の店で低くなることが分かっている場合は「店舗ごとの還元率」で登録する。
+    return Math.max(custom, csvValue);
   }
-    
 
   // compile results: for each selected or available method show rate
   // 店舗名を取得して matchedName に代入
   const matchedName = matchedRecord["店舗名"] || matchedRecord["name"] || "該当店舗";
-  const methodsToShow = my.length ? my : methods.map(m=>m.id);
+  // 自分で登録した「この店 × 支払方法」の還元率。シート・キャンペーン・個別設定より優先する。
+  const entries = entriesForStore(matchedName);
+  const entryOf = id => entries.find(e => e.methodId === id) || null;
+  // シートにない店（自分で登録しただけの店）は、登録した支払方法だけを出す
+  const baseIds = matchedRecord.__userOnly ? [] : (my.length ? my : methods.map(m=>m.id));
+  const methodsToShow = [...new Set([...baseIds, ...entries.map(e => e.methodId)])];
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   // 決済手段ごとの還元率（有効なキャンペーンの還元率が通常より高い場合はそちらを採用）
   function effectiveRate(mId) {
+    const entry = entryOf(mId);
+    if (entry) return { rate: entry.rate, camp: null, entry };
     let rate = lookupRate(matchedRecord, mId);
     // 通常の還元率が 0 / 未設定（= その店で使えない）決済手段には適用しない。
     const camp = findActiveCampaign(matchedName, mId, today);
     const useCamp = camp && rate > 0 && camp.rate > rate;
     if (useCamp) rate = camp.rate;
-    return { rate, camp: useCamp ? camp : null };
+    return { rate, camp: useCamp ? camp : null, entry: null };
   }
 
   const resultList = [];
   for (const mId of methodsToShow) {
-    const mObj = methods.find(x=>x.id===mId) || {id:mId, name:mId};
-    resultList.push({ name: mObj.name, ...effectiveRate(mId) });
+    resultList.push({ name: methodDisplayName(mId, entryOf(mId)), ...effectiveRate(mId) });
   }
   const displayList = resultList
     .sort((a,b)=>(b.rate||0)-(a.rate||0))
     .map(x => `${escapeHtml(x.name)}: ${x.rate != null ? x.rate + '%' : '-'}`
-            + (x.camp ? ` ${campaignLabel(x.camp, today)}` : ""));
+            + (x.camp ? ` ${campaignLabel(x.camp, today)}` : "")
+            + (x.entry ? ` <span class="user-rate">自分の設定</span>` : "")
+            + (x.entry && x.entry.comment ? `<div class="user-comment">${escapeHtml(x.entry.comment)}</div>` : ""));
 
   const bestHeld = Math.max(0, ...resultList.map(x => x.rate || 0));
-  const recommendHtml = buildRecommendHtml(my, bestHeld, effectiveRate, today);
+  const recommendHtml = buildRecommendHtml(methodsToShow, bestHeld, effectiveRate, today);
 
   resultDiv.classList.remove("hidden");
   resultDiv.innerHTML = noticeHtml(input, isFuzzyMatch) + `<strong>${escapeHtml(matchedName)}</strong><br><br>` + displayList.join("<br>")
+    + `<button type="button" class="small secondary entry-open" data-store="${escapeHtml(matchedName)}">この店の還元率を自分で登録する</button>`
     + recommendHtml;
 }
 
 // おすすめ枠の HTML。出すものがなければ空文字。
-//  my         : 設定で選んでいる決済手段の id
+//  my         : 持っている決済手段の id（設定で選んだもの＋この店で自分で登録したもの）
 //  bestHeld   : 持っている決済手段の、この店での最高還元率
 //  rateOf(id) : { rate, camp } を返す
 function buildRecommendHtml(my, bestHeld, rateOf, today) {
@@ -746,17 +761,367 @@ resultDiv.addEventListener("click", (e) => {
   }
 });
 
+// --- 店舗ごとの還元率（自分で登録） ---
+// 「この店ではこの支払方法が◯%」をユーザーが自分で登録できる。端末の localStorage にだけ保存し、
+// 検索結果ではシート・キャンペーン・決済手段ごとの個別設定より優先して表示する。
+// 1件 = { id, store, methodId, methodName, rate, comment, scope, baseRate, share, shareState, sentKey, updatedAt }
+//  methodId   : methods の id。一覧にない支払方法は "other:<名前>"（methodName に名前）
+//  scope      : "store" この店だけ / "rate" この支払方法でシートの値が baseRate% の店すべて
+//               （例: Olive の 7% が自分の条件では 20% → 「Olive が 7% の店すべて」を 20% に）
+//  share      : 「運営者に共有する」にチェックがあるか
+//  shareState : "" 未送信 / "pending" 送信待ち（通信できなかった） / "sent" 送信済み
+//  sentKey    : 最後に送った内容。内容を変えて保存し直したときだけ再送する。
+const STORE_RATES_KEY = "storeRates";
+const OTHER_METHOD = "__other";
+const MAX_COMMENT = 200;
+
+// --- 共有（運営者への通知） ---
+// 共有にチェックがあると、内容を Googleフォームに送信する。フォームの「新しい回答のメール通知」で運営者に届く。
+// フォームを作ったら、action（…/formResponse）と各質問の entry 番号を入れる。action が空のあいだは
+// 「運営者に共有する」のチェック欄を出さない（自分用の登録はそのまま使える）。
+//  entry 番号の調べ方: フォームの ⋮ →「事前入力した URL を取得」で各欄に適当な値を入れて「リンクを取得」。
+//  URL の entry.123456789=… の数字が各質問の番号。
+const SHARE_FORM = {
+  // Googleフォーム「お得コンパス 還元率情報」（https://forms.gle/AdsATv7qnFUGwbQX8）
+  action: "https://docs.google.com/forms/d/e/1FAIpQLSccQnu6vok7rDsEppMJw-36VZ3Y9kf4svjF0UMhHySGEFZniQ/formResponse",
+  fields: {
+    store: "entry.687730820",    // 店舗名
+    method: "entry.1467302211",  // 支払方法
+    rate: "entry.66530975",      // 還元率
+    comment: "entry.1482936080", // コメント
+    current: "entry.1813193749"  // 登録時のアプリの表示
+  }
+};
+const SHARE_ENABLED = Boolean(SHARE_FORM.action);
+
+function loadStoreRates() {
+  let list;
+  try { list = JSON.parse(localStorage.getItem(STORE_RATES_KEY) || "[]"); } catch (e) { list = []; }
+  if (!Array.isArray(list)) return [];
+  return list.filter(e => e && typeof e.store === "string" && e.store.trim() && e.methodId && isValidRate(e.rate));
+}
+function saveStoreRates(list) {
+  localStorage.setItem(STORE_RATES_KEY, JSON.stringify(list));
+}
+function isRateRule(e) {
+  return e.scope === "rate" && isValidRate(e.baseRate) && e.baseRate > 0;
+}
+// この店に当てはまる登録（支払方法ごとに1件）。「この店だけ」の登録を、「◯%の店すべて」より優先する。
+function entriesForStore(storeName) {
+  const n = normalizeName(storeName);
+  const all = loadStoreRates();
+  const own = all.filter(e => !isRateRule(e) && normalizeName(e.store) === n);
+  const record = findStoreRecord(storeName);
+  if (record) {
+    for (const rule of all.filter(isRateRule)) {
+      if (own.some(e => e.methodId === rule.methodId)) continue;
+      if (sheetRate(record, rule.methodId) === rule.baseRate) own.push(rule);
+    }
+  }
+  return own;
+}
+// 「◯%の店すべて」の対象になる店の数
+function countStoresWithRate(methodId, rate) {
+  return storeData.filter(r => !isCashOnly(r) && sheetRate(r, methodId) === rate).length;
+}
+function entryTitle(e) {
+  return isRateRule(e) ? `${methodDisplayName(e.methodId, e)} が ${e.baseRate}% の店すべて` : e.store;
+}
+function methodDisplayName(methodId, entry) {
+  if (entry && entry.methodName && String(methodId).startsWith("other:")) return entry.methodName;
+  const m = methods.find(x => x.id === methodId);
+  return m ? m.name : methodId;
+}
+function findStoreRecord(storeName) {
+  const n = normalizeName(storeName);
+  return storeData.find(r => normalizeName(r["店舗名"] || r["name"]) === n) || null;
+}
+
+// 共有で送る内容
+function sharePayload(entry) {
+  const record = findStoreRecord(entry.store);
+  const current = record && !String(entry.methodId).startsWith("other:") ? sheetRate(record, entry.methodId) : null;
+  return {
+    // 「◯%の店すべて」は店名を入れず、適用範囲だけを書く
+    store: isRateRule(entry) ? `${methodDisplayName(entry.methodId, entry)}が${entry.baseRate}%の店すべてに適用` : entry.store,
+    method: methodDisplayName(entry.methodId, entry),
+    rate: String(entry.rate),
+    comment: entry.comment || "",
+    // 数値のみ（%なし）。シートにない店・値がない支払方法は空欄
+    current: isRateRule(entry) ? String(entry.baseRate) : current != null ? String(current) : ""
+  };
+}
+
+// Googleフォームへ送信。成功したら true。
+// フォームは別ドメインなので応答の中身は読めない（no-cors）。通信できれば届いたとみなす。
+async function sendShare(entry) {
+  if (!SHARE_ENABLED) return false;
+  const data = sharePayload(entry);
+  const body = new URLSearchParams();
+  for (const [k, field] of Object.entries(SHARE_FORM.fields)) {
+    if (field) body.append(field, data[k]);
+  }
+  try {
+    await fetch(SHARE_FORM.action, { method: "POST", mode: "no-cors", body });
+    if (typeof gtag === "function") gtag("event", "store_rate_share", { method_name: data.method });
+    return true;
+  } catch (e) {
+    console.warn("share failed:", e);
+    return false;
+  }
+}
+
+// 共有にチェックがあり、まだ送っていない（または内容が変わった）ものを送る
+let sharing = false;
+async function flushShares() {
+  if (!SHARE_ENABLED || sharing) return;
+  sharing = true;
+  try {
+    const list = loadStoreRates();
+    let changed = false;
+    for (const e of list) {
+      if (!e.share) continue;
+      const key = JSON.stringify(sharePayload(e));
+      if (e.shareState === "sent" && e.sentKey === key) continue;
+      const ok = await sendShare(e);
+      e.shareState = ok ? "sent" : "pending";
+      if (ok) e.sentKey = key;
+      changed = true;
+    }
+    if (changed) {
+      // 送信中に編集・削除されたものを上書きしないよう、送信結果だけを最新の一覧に反映する
+      const latest = loadStoreRates();
+      for (const e of latest) {
+        const done = list.find(x => x.id === e.id);
+        if (done && done.updatedAt === e.updatedAt) { e.shareState = done.shareState; e.sentKey = done.sentKey; }
+      }
+      saveStoreRates(latest);
+      renderEntryList();
+    }
+  } finally {
+    sharing = false;
+  }
+}
+window.addEventListener("online", flushShares);
+
+// --- 登録ダイアログ ---
+const entryDialog = document.getElementById("entryDialog");
+const entryStore = document.getElementById("entryStore");
+const entryStoreList = document.getElementById("entryStoreList");
+const entryMethod = document.getElementById("entryMethod");
+const entryOtherWrap = document.getElementById("entryOtherWrap");
+const entryOther = document.getElementById("entryOther");
+const entryRate = document.getElementById("entryRate");
+const entryComment = document.getElementById("entryComment");
+const entryShareWrap = document.getElementById("entryShareWrap");
+const entryShare = document.getElementById("entryShare");
+const entryDelete = document.getElementById("entryDelete");
+const entryScopeWrap = document.getElementById("entryScopeWrap");
+const entryCurrent = document.getElementById("entryCurrent");
+const entryScopeRateLabel = document.getElementById("entryScopeRateLabel");
+const entryStatus = document.getElementById("entryStatus");
+let entryEditingId = null;
+
+entryMethod.innerHTML = `<option value="">選んでください</option>`
+  + methods.map(m => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join("")
+  + `<option value="${OTHER_METHOD}">その他（名前を入力）</option>`;
+entryComment.maxLength = MAX_COMMENT;
+entryShareWrap.classList.toggle("hidden", !SHARE_ENABLED);
+
+entryMethod.addEventListener("change", () => {
+  entryOtherWrap.classList.toggle("hidden", entryMethod.value !== OTHER_METHOD);
+  updateEntryScope();
+});
+entryStore.addEventListener("input", () => updateEntryScope());
+
+// 店と支払方法が決まったら、シートの今の還元率と「適用範囲」の選択肢を出す。
+// シートに値がない（その店で使えない・一覧にない支払方法）ときは「この店だけ」なので選択肢を出さない。
+let entryBaseRate = null;
+function updateEntryScope(keepChoice) {
+  const record = findStoreRecord(entryStore.value.trim());
+  const methodId = entryMethod.value;
+  const base = record && methods.some(m => m.id === methodId) ? sheetRate(record, methodId) : null;
+  entryBaseRate = base > 0 ? base : null;
+  entryScopeWrap.classList.toggle("hidden", entryBaseRate == null);
+  if (entryBaseRate == null) { setEntryScope("store"); return; }
+  const name = methodDisplayName(methodId);
+  const count = countStoresWithRate(methodId, entryBaseRate);
+  entryCurrent.textContent = `アプリの表示: ${name} ${entryBaseRate}%`;
+  entryScopeRateLabel.textContent = `${name} が ${entryBaseRate}% の店すべて（${count}店）`;
+  if (!keepChoice) setEntryScope("store");
+}
+function setEntryScope(v) {
+  for (const r of document.getElementsByName("entryScope")) r.checked = r.value === v;
+}
+function getEntryScope() {
+  const r = [...document.getElementsByName("entryScope")].find(x => x.checked);
+  return r && entryBaseRate != null ? r.value : "store";
+}
+
+// entry があれば編集、なければ新規（store を入れておける）
+function openEntryDialog(entry, store) {
+  entryEditingId = entry ? entry.id : null;
+  const isOther = entry && String(entry.methodId).startsWith("other:");
+  entryStore.value = entry ? entry.store : (store || "");
+  entryMethod.value = entry ? (isOther ? OTHER_METHOD : entry.methodId) : "";
+  entryOther.value = isOther ? entry.methodName : "";
+  entryOtherWrap.classList.toggle("hidden", !isOther);
+  entryRate.value = entry ? String(entry.rate) : "";
+  entryComment.value = entry ? (entry.comment || "") : "";
+  entryShare.checked = entry ? Boolean(entry.share) : false;
+  entryDelete.classList.toggle("hidden", !entry);
+  entryStatus.textContent = "";
+  // 店名の候補（シートの店舗名）
+  entryStoreList.innerHTML = [...new Set(storeData.map(r => r["店舗名"] || r["name"]))]
+    .map(n => `<option value="${escapeHtml(n)}"></option>`).join("");
+  updateEntryScope();
+  if (entry && isRateRule(entry)) {
+    // 登録したときの基準の値で表示する（シートの値がその後変わっていても）
+    entryBaseRate = entry.baseRate;
+    entryScopeWrap.classList.remove("hidden");
+    const name = methodDisplayName(entry.methodId);
+    entryCurrent.textContent = `登録時のアプリの表示: ${name} ${entry.baseRate}%`;
+    entryScopeRateLabel.textContent = `${name} が ${entry.baseRate}% の店すべて（${countStoresWithRate(entry.methodId, entry.baseRate)}店）`;
+    setEntryScope("rate");
+  }
+  overlay.classList.remove("hidden");
+  entryDialog.classList.remove("hidden");
+  (entryStore.value ? entryMethod : entryStore).focus();
+}
+function closeEntryDialog() {
+  entryEditingId = null;
+  overlay.classList.add("hidden");
+  entryDialog.classList.add("hidden");
+}
+
+document.getElementById("entrySave").addEventListener("click", () => {
+  // シートにある店名と表記ゆれだけの違いなら、シートの表記にそろえる
+  const typed = entryStore.value.trim();
+  const record = findStoreRecord(typed);
+  const store = record ? (record["店舗名"] || record["name"]) : typed;
+  let methodId = entryMethod.value;
+  let methodName = "";
+  if (methodId === OTHER_METHOD) {
+    methodName = entryOther.value.trim();
+    // 一覧にある名前を入力した場合はその決済手段として扱う
+    methodId = resolveMethodId(methodName) || (methodName ? "other:" + normalizeText(methodName) : "");
+    if (!methodId.startsWith("other:")) methodName = "";
+  }
+  const rateText = entryRate.value.trim();
+  const rate = Number(rateText);
+  const comment = entryComment.value.trim().slice(0, MAX_COMMENT);
+
+  const error = !store ? "店舗名を入力してください。"
+    : !methodId ? (entryMethod.value === OTHER_METHOD ? "支払方法の名前を入力してください。" : "支払方法を選んでください。")
+    : (rateText === "" || !isValidRate(rate)) ? `還元率は0〜${MAX_CUSTOM_RATE}の数値で入力してください。例: 1.5`
+    : "";
+  if (error) { entryStatus.textContent = error; return; }
+
+  const scope = getEntryScope();
+  const baseRate = scope === "rate" ? entryBaseRate : null;
+  const list = loadStoreRates();
+  const prev = list.find(e => e.id === entryEditingId) || null;
+  // 同じ店×支払方法（「◯%の店すべて」なら同じ支払方法×同じ基準値）の登録は1件にまとめる
+  const sameTarget = e => e.methodId === methodId && (scope === "rate"
+    ? isRateRule(e) && e.baseRate === baseRate
+    : !isRateRule(e) && normalizeName(e.store) === normalizeName(store));
+  const rest = list.filter(e => e.id !== entryEditingId && !sameTarget(e));
+  const entry = {
+    id: prev ? prev.id : Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    store, methodId, methodName, rate, comment, scope, baseRate,
+    share: SHARE_ENABLED ? entryShare.checked : Boolean(prev && prev.share),
+    shareState: prev ? prev.shareState || "" : "",
+    sentKey: prev ? prev.sentKey || "" : "",
+    updatedAt: Date.now()
+  };
+  rest.push(entry);
+  saveStoreRates(rest);
+  closeEntryDialog();
+  afterEntriesChanged();
+  flushShares();
+});
+entryDelete.addEventListener("click", () => {
+  if (!entryEditingId) return;
+  saveStoreRates(loadStoreRates().filter(e => e.id !== entryEditingId));
+  closeEntryDialog();
+  afterEntriesChanged();
+});
+document.getElementById("entryClose").addEventListener("click", closeEntryDialog);
+overlay.addEventListener("click", closeEntryDialog);
+
+// 登録を変えたら、検索の対象・設定画面の一覧・表示中の検索結果を更新する
+function afterEntriesChanged() {
+  buildSearchIndex();
+  renderEntryList();
+  if (!resultDiv.classList.contains("hidden") && resultDiv.querySelector(".entry-open")) doSearch();
+}
+
+// --- 設定画面の一覧 ---
+// ふだんは一覧を見るだけ。「編集」で編集モードにすると、各行を押して変更・削除でき、「＋ 新しく登録」が出る。
+// 「決定」は編集モードを終えて、上の決済手段の「決定」と同じく保存してトップへ戻る。
+const entryList = document.getElementById("entryList");
+const entryEditBtn = document.getElementById("entryEditBtn");
+let entryEditing = false;
+function setEntryEditing(on) {
+  entryEditing = on;
+  entryList.classList.toggle("editing", on);
+  entryEditBtn.classList.toggle("active", on);
+  entryEditBtn.textContent = on ? "編集中" : "編集";
+  renderEntryList();
+}
+function renderEntryList() {
+  const list = loadStoreRates().sort((a, b) =>
+    entryTitle(a).localeCompare(entryTitle(b), "ja") || methodDisplayName(a.methodId, a).localeCompare(methodDisplayName(b.methodId, b), "ja"));
+  const addRow = entryEditing ? `<button type="button" class="entry-add">＋ 新しく登録</button>` : "";
+  if (list.length === 0) {
+    entryList.innerHTML = (entryEditing ? "" : `<div class="entry-empty">まだ登録はありません。「編集」から登録できます</div>`) + addRow;
+    return;
+  }
+  entryList.innerHTML = list.map(e => {
+    const state = !e.share || !SHARE_ENABLED ? ""
+      : e.shareState === "sent" ? `<span class="entry-state">共有済み</span>`
+      : `<span class="entry-state pending">共有待ち</span>`;
+    return `<button type="button" class="entry-row" data-id="${escapeHtml(e.id)}">`
+      + `<span class="entry-main"><span class="entry-store">${escapeHtml(entryTitle(e))}</span>`
+      + (isRateRule(e) ? "" : `<span class="entry-method">${escapeHtml(methodDisplayName(e.methodId, e))}</span>`) + state
+      + (e.comment ? `<span class="entry-comment">${escapeHtml(e.comment)}</span>` : "")
+      + `</span><span class="entry-rate">${e.rate}%</span>`
+      + (entryEditing ? `<span class="entry-edit">変更 ›</span>` : "") + `</button>`;
+  }).join("") + addRow;
+}
+entryList.addEventListener("click", (e) => {
+  if (!entryEditing) return;
+  if (e.target.closest(".entry-add")) { openEntryDialog(null, ""); return; }
+  const row = e.target.closest(".entry-row");
+  if (!row) return;
+  const entry = loadStoreRates().find(x => x.id === row.dataset.id);
+  if (entry) openEntryDialog(entry);
+});
+entryEditBtn.addEventListener("click", () => setEntryEditing(!entryEditing));
+document.getElementById("entryDoneBtn").addEventListener("click", () => {
+  setEntryEditing(false);
+  saveBtn.click();
+});
+
+// 検索結果の「この店の還元率を自分で登録する」
+resultDiv.addEventListener("click", (e) => {
+  const btn = e.target.closest(".entry-open");
+  if (btn) openEntryDialog(null, btn.dataset.store);
+});
+
 // initialize: load CSV in background and render defaults
-loadData().then(()=> console.log("Initial CSV load attempted"));
+buildSearchIndex(); // シートを読み込む前でも、自分で登録した店は検索できる
+loadData().then(()=> { console.log("Initial CSV load attempted"); flushShares(); });
 loadCampaigns();
 renderMethodList();
+renderEntryList();
 
 const suggestList = document.getElementById("suggestList");
 const storeInput = document.getElementById("storeInput");
 
 storeInput.addEventListener("input", () => {
   const v = storeInput.value.trim();
-  if (!v || storeData.length===0) { suggestList.classList.add("hidden"); return; }
+  if (!v || searchIndex.length===0) { suggestList.classList.add("hidden"); return; }
 
   // 同名の行が複数あっても候補は1つにまとめる
   const names = [...new Set(searchStores(v, SCORE_SUGGEST).map(x => x.name))].slice(0, 10);
@@ -802,18 +1167,25 @@ document.getElementById("clearCacheBtn").addEventListener("click", async () => {
 
     // 3) localStorage 内のユーザー設定を残して不要データのみ削除
     //   例: 「userSettings」「customRates」などは残す
-    const keepKeys = ["customRates","myMethods", ...Object.values(DATA_CACHE_KEYS)];
+    const keepKeys = ["customRates","myMethods",STORE_RATES_KEY, ...Object.values(DATA_CACHE_KEYS)];
     Object.keys(localStorage).forEach(key => {
       if (!keepKeys.includes(key)) {
         localStorage.removeItem(key);
       }
     });
 
-    // 4) 還元率データをスプレッドシートから取り直す
+    // 4) アプリ本体をサーバーから取り直し、ブラウザのHTTPキャッシュに残った古い版を置き換える
+    //    （Service Worker と Caches API を消しても、HTTPキャッシュは残るため）
+    await Promise.all(["./", "./index.html", "./smartpay_app_js.js", "./sw.js"]
+      .map(u => fetch(u, { cache: "reload" }).catch(() => null)));
+
+    // 5) 還元率データをスプレッドシートから取り直す
     await refreshData();
+    // 6) 新しいアプリで開き直す（画面に出ているのは古い版のままなので）
     status.textContent = offlineDataDate
-      ? "アプリは更新しましたが、還元率データを取得できませんでした。通信環境を確認してください。"
-      : "アプリと還元率データを更新しました！画面を再読み込みしてください。";
+      ? "アプリは更新しましたが、還元率データを取得できませんでした。再読み込みします…"
+      : "アプリと還元率データを更新しました。再読み込みします…";
+    setTimeout(() => location.reload(), offlineDataDate ? 2500 : 800);
   } catch (e) {
     status.textContent = "エラーが発生しました: " + e;
   }

@@ -29,46 +29,22 @@
     button.secondary { background:#666; }
     .result { margin-top: 20px; background: white; padding: 12px; border-radius: 8px; min-height:40px; }
     .hidden { display: none; }
-    .method-list label {
-      display: flex;
-      align-items: center;
-      background: white;
-      padding: 10px 8px;
-      margin-bottom: 6px;
-      border-radius: 6px;
-      width: 100%;
-      box-sizing: border-box;
-    }
-    
-    /* チェックボックスは絶対に横幅を取らない */
-    .method-list input[type="checkbox"] {
-      flex-shrink: 0;
-      margin-right: 10px;
-      width: auto;      /* ← これが重要 */
-      min-width: 20px;  /* ← スマホで潰れないように固定 */
-      height: 20px;
-    }
-    
-    /* 名前は「中央の伸びる領域」にする */
-    .method-list .name {
-      flex: 1;
-      text-align: left;
-      white-space: normal;
-      word-break: break-word;
-      line-height: 1.3;
-    }
-    
-    /* 還元率表示は右に固定 */
-    .method-list .rate {
-      flex-shrink: 0;
-      margin-left: 10px;
-      color: red;
-      font-size: 13px;
-      white-space: nowrap;
-      text-align: right;
-    }
+    /* 設定画面：項目ごとにカードで分け、上の帯の色で区別する */
+    .set-card { background: white; border-radius: 10px; padding: 4px 12px 12px; margin-top: 16px; border-top: 5px solid #1366d6; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .set-card h3 { margin: 10px 0 4px; display: flex; align-items: center; gap: 8px; }
+    .set-card .optional { font-size: 12px; font-weight: normal; color: #8a5a00; background: #fff3dc; border-radius: 4px; padding: 1px 6px; }
+    .set-card .hint { margin: 0 0 10px; }
+    .set-rates { border-top-color: #e08a00; }
+    .set-rates .entry-row, .set-rates .entry-add { background: #fff8ec; }
+    .set-app { border-top-color: #888; }
 
-
+    /* 持っている決済手段の行：左半分 = チェックの切り替え、右半分 = その決済手段の還元率設定 */
+    .method-row { display: flex; align-items: stretch; background: #f2f6fc; border-radius: 6px; margin-bottom: 6px; overflow: hidden; }
+    .method-row .mr-check { flex: 1 1 58%; display: flex; align-items: center; padding: 12px 8px; cursor: pointer; min-width: 0; }
+    .method-row input[type="checkbox"] { flex-shrink: 0; margin: 0 10px 0 0; width: 22px; height: 22px; }
+    .method-row .name { flex: 1; text-align: left; word-break: break-word; line-height: 1.3; }
+    .method-row .mr-rate { flex: 0 0 42%; width: auto; margin: 0; border-radius: 0; border-left: 1px solid #d6dde8; background: transparent; color: #666; font-size: 13px; padding: 8px; text-align: right; }
+    .method-row .mr-rate.set { color: red; font-weight: bold; }
 
     .cash-only { display: inline-block; background: #eee; color: #333; font-weight: bold; padding: 4px 12px; border-radius: 6px; }
     .campaign { display: inline-block; background: #fff3cd; color: #8a5a00; font-size: 12px; padding: 1px 6px; border-radius: 4px; margin-left: 4px; }
@@ -85,6 +61,34 @@
     .rec-article { background: white; color: #1366d6; border: 1px solid #1366d6; }
     .rec-pr { font-size: 10px; border: 1px solid currentColor; border-radius: 3px; padding: 0 3px; margin-left: 6px; vertical-align: middle; }
     .rec-note { font-size: 11px; color: #777; }
+    .user-rate { display: inline-block; background: #e6f0fc; color: #1366d6; font-size: 12px; padding: 1px 6px; border-radius: 4px; margin-left: 4px; }
+    .user-comment { font-size: 12px; color: #555; margin: 0 0 4px 1em; }
+    .entry-open { margin-top: 14px; }
+    .hint { font-size: 13px; color: #555; margin: -4px 0 8px; }
+    .entry-list { margin-bottom: 4px; }
+    .entry-list:not(.editing) .entry-row { cursor: default; }
+    .entry-edit { font-size: 12px; color: #1366d6; white-space: nowrap; }
+    .entry-add { width: 100%; background: white; color: #1366d6; border: 1px dashed #1366d6; padding: 10px; margin: 0 0 6px; border-radius: 6px; font-size: 15px; }
+    #entryEditBtn.active { background: #0b4fa8; }
+    .entry-empty { font-size: 13px; color: #777; padding: 8px 0; }
+    .entry-row { display: flex; align-items: center; gap: 10px; width: 100%; background: white; color: #111; text-align: left; padding: 10px 8px; margin: 0 0 6px; border-radius: 6px; font-size: 15px; }
+    .entry-main { flex: 1; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; }
+    .entry-store { font-weight: bold; }
+    .entry-comment { flex-basis: 100%; font-size: 12px; color: #666; }
+    .entry-rate { color: red; font-weight: bold; white-space: nowrap; }
+    .entry-state { font-size: 11px; color: #2e7d32; border: 1px solid currentColor; border-radius: 3px; padding: 0 4px; }
+    .entry-state.pending { color: #8a5a00; }
+    .field { display: block; font-size: 13px; color: #444; margin-top: 10px; }
+    .field input, .field select, .field textarea { display: block; width: 100%; margin-top: 4px; padding: 10px; border-radius: 8px; border: 1px solid #ccc; font-size: 16px; box-sizing: border-box; font-family: inherit; background: white; color: #111; }
+    .share-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 15px; }
+    .share-row input { width: 20px; height: 20px; margin: 0; flex-shrink: 0; }
+    .share-note { font-size: 12px; color: #666; margin: 4px 0 0 28px; }
+    .field.hidden { display: none; }
+    .scope { background: #f4f7fb; border-radius: 8px; padding: 8px 10px; margin-top: 10px; }
+    .scope .share-row { margin-top: 6px; font-size: 14px; }
+    .scope-current { font-size: 13px; color: #444; }
+    .entry-status { color: #c62828; font-size: 13px; margin-top: 8px; min-height: 1em; }
+    #entryDialog { max-height: 90vh; overflow-y: auto; }
     .custom-rate { font-weight: 600; margin-left: 8px; color: red; }
     .controls { display:flex; gap:8px; margin-top:8px; }
     .controls button { flex:1; }
@@ -116,6 +120,8 @@
       border-top: 1px solid #ddd;
       font-size: 14px;
     }
+    .footer-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; padding: 0 8px; }
+    .footer-links a { white-space: nowrap; }
 
   </style>
 </head>
@@ -135,16 +141,31 @@
 
   <!-- Page 2 -->
   <div id="page2" class="container hidden">
-    <h3>お持ちの決済手段を選択</h3>
-    <div id="methodList" class="method-list" aria-label="決済手段一覧"></div>
+    <section class="set-card set-own">
+      <h3>持っている決済手段</h3>
+      <p class="hint">チェックを入れた決済手段で還元率を比べます。行の右側を押すと、その決済手段の基本還元率を設定できます。</p>
+      <div id="methodList" class="method-list" aria-label="決済手段一覧"></div>
+      <div style="display:flex; gap:8px; margin-top:8px;">
+        <button id="showMoreBtn">詳細を表示</button>
+        <button id="saveBtn">決定して戻る</button>
+      </div>
+    </section>
 
-    <div style="display:flex; gap:8px; margin-top:8px;">
-      <button id="showMoreBtn">詳細を表示</button>
-      <button id="saveBtn">決定</button>
-    </div>
-    <h3>アプリの更新</h3>
-    <button id="clearCacheBtn" class="small secondary">アップデート</button>
-    <div id="clearStatus" style="margin-top:8px; color:green;"></div>
+    <section class="set-card set-rates">
+      <h3>店舗ごとの還元率<span class="optional">任意</span></h3>
+      <p class="hint">登録しなくても、トクコムのデータに基づいて還元率を比較できます。「この店ではこの支払方法が◯%」と設定したい場合に登録してください。条件しだいで還元率が上がる場合（例: 7%が自分の条件では20%）は、同じ還元率の全ての店にまとめて設定できます。検索結果では、ここで登録した還元率が優先されます。</p>
+      <div id="entryList" class="entry-list" aria-label="自分で登録した還元率"></div>
+      <div style="display:flex; gap:8px; margin-top:8px;">
+        <button id="entryEditBtn">編集</button>
+        <button id="entryDoneBtn">決定して戻る</button>
+      </div>
+    </section>
+
+    <section class="set-card set-app">
+      <h3>アプリの更新</h3>
+      <button id="clearCacheBtn" class="small secondary">アップデート</button>
+      <div id="clearStatus" style="margin-top:8px; color:green;"></div>
+    </section>
   </div>
 
   <!-- Modal area -->
@@ -152,14 +173,50 @@
   <div id="dialog" class="dialog hidden" role="dialog" aria-modal="true">
     <div id="dialogContent"></div>
     <div style="display:flex; gap:8px; margin-top:12px;">
-      <input id="dialogInput" type="number" min="0" max="100" step="0.1" inputmode="decimal" placeholder="還元率を数値で入力 (例: 1.5)" />
+      <input id="dialogInput" type="number" min="0" max="100" step="0.1" inputmode="decimal" placeholder="例: 1.5" />
       <button id="dialogSave">決定</button>
     </div>
     <div style="display:flex; gap:8px; margin-top:8px;">
       <button id="dialogReset" class="secondary">デフォルトに戻す</button>
       <button id="dialogClose" class="secondary">閉じる</button>
     </div>
-  </div>  
+  </div>
+
+  <!-- 店舗ごとの還元率の登録 -->
+  <div id="entryDialog" class="dialog hidden" role="dialog" aria-modal="true" aria-labelledby="entryTitle">
+    <strong id="entryTitle">店舗ごとの還元率を登録</strong>
+    <label class="field">店舗名
+      <input id="entryStore" list="entryStoreList" maxlength="50" placeholder="例: セブンイレブン" autocomplete="off">
+    </label>
+    <datalist id="entryStoreList"></datalist>
+    <label class="field">支払方法
+      <select id="entryMethod"></select>
+    </label>
+    <label id="entryOtherWrap" class="field hidden">支払方法の名前
+      <input id="entryOther" maxlength="30" placeholder="例: nanaco">
+    </label>
+    <label class="field">還元率（%）
+      <input id="entryRate" type="number" min="0" max="100" step="0.1" inputmode="decimal" placeholder="例: 1.5">
+    </label>
+    <div id="entryScopeWrap" class="scope hidden">
+      <div id="entryCurrent" class="scope-current"></div>
+      <label class="share-row"><input type="radio" name="entryScope" value="store" checked><span>この店だけ</span></label>
+      <label class="share-row"><input type="radio" name="entryScope" value="rate"><span id="entryScopeRateLabel"></span></label>
+    </div>
+    <label class="field">コメント（任意）
+      <textarea id="entryComment" rows="2" placeholder="例: アプリのクーポンと併用した場合"></textarea>
+    </label>
+    <div id="entryShareWrap" class="hidden">
+      <label class="share-row"><input type="checkbox" id="entryShare">運営者に共有する</label>
+      <div class="share-note">店舗名・支払方法・還元率・コメントが運営者に届きます（名前やメールアドレスは送られません）。確認できたら、トクコムのデータに反映します。</div>
+    </div>
+    <div id="entryStatus" class="entry-status" role="alert"></div>
+    <div style="display:flex; gap:8px;">
+      <button id="entrySave">保存</button>
+      <button id="entryDelete" class="secondary">削除</button>
+      <button id="entryClose" class="secondary">閉じる</button>
+    </div>
+  </div>
 
   <script src="./smartpay_app_js.js"></script>
   <script>
@@ -173,10 +230,12 @@
 
   <footer class="footer">
     <div class="footer-title">トクコム</div>
-    <a href="./how-to.html">使い方　</a> |
-    <a href="./articles/">　記事一覧　</a> |
-    <a href="./privacypolicy.html">　プライバシーポリシー　</a> |
-    <a href="./contact.html">　お問い合わせ</a>
+    <nav class="footer-links">
+      <a href="./how-to.html">使い方</a>
+      <a href="./articles/">記事一覧</a>
+      <a href="./privacypolicy.html">プライバシーポリシー</a>
+      <a href="./contact.html">お問い合わせ</a>
+    </nav>
   </footer>
 </body>
 </html>

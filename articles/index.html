@@ -3,16 +3,29 @@ layout: article
 title: 記事一覧
 description: キャッシュレス決済の還元率や、お店ごとのお得な払い方を解説した記事の一覧です。
 ---
-<div class="list">
+<div class="list-head">
   <h1>記事一覧</h1>
   <p>キャッシュレス決済の還元率や、お店ごとのお得な払い方を、トクコムのデータと実際に使った経験をもとに解説しています。</p>
-  {% if site.posts.size > 0 %}
-  <ul>
-    {% for post in site.posts %}
-    <li><a href="{{ post.url }}">{{ post.title }}</a>（{{ post.date | date: "%Y年%-m月%-d日" }}）</li>
-    {% endfor %}
-  </ul>
-  {% else %}
-  <p>記事は準備中です。</p>
-  {% endif %}
 </div>
+{% if site.posts.size > 0 %}
+{% assign now = site.time | date: "%s" | plus: 0 %}
+<ul class="post-list">
+  {% for post in site.posts %}
+  {% assign posted = post.date | date: "%s" | plus: 0 %}
+  {% assign age = now | minus: posted %}
+  <li>
+    <a class="post-card" href="{{ post.url }}">
+      <div class="post-meta">
+        <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%Y.%-m.%-d" }}</time>
+        {% if age < 1209600 %}<span class="badge-new">NEW</span>{% endif %}
+      </div>
+      <h2 class="post-title">{{ post.title }}</h2>
+      {% if post.description %}<p class="post-desc">{{ post.description }}</p>{% endif %}
+      <span class="post-more">読む<span aria-hidden="true"> →</span></span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">記事は準備中です。</p>
+{% endif %}

@@ -366,7 +366,7 @@ function renderMethodList() {
           <span class="name">${m.name}</span>
         </label>
         <button type="button" class="mr-rate${cr != null ? " set" : ""}" data-id="${m.id}"
-          aria-label="${m.name}の還元率を設定">${cr != null ? `${cr}%（自分の設定）` : "還元率 ›"}</button>
+          aria-label="${m.name}の基本還元率を設定">${cr != null ? `${cr}%（設定中）` : "基本還元率 ›"}</button>
       </div>
     `;
   }).join("");
@@ -396,7 +396,9 @@ function openDialogFor(id) {
   const m = methods.find(x=>x.id===id);
   const customRates = loadCustomRates();
   const current = customRates[id];
-  dialogContent.innerHTML = `<strong>${m.name}</strong><div style="margin-top:8px; color:#555;">現在の設定: ${current != null ? current + '%' : 'デフォルト'}</div>`;
+  dialogContent.innerHTML = `<strong>${escapeHtml(m.name)} の基本還元率</strong>`
+    + `<div style="margin-top:8px; color:#555;">現在: ${current != null ? current + '%（設定中）' : '未設定（アプリの還元率を使用）'}</div>`
+    + `<div style="margin-top:6px; font-size:12px; color:#666;">ふだんの店での還元率です。アプリの還元率のほうが高い店（特典のある店など）では、そちらを使います。</div>`;
   dialogInput.value = current != null ? String(current) : "";
   overlay.classList.remove("hidden");
   dialog.classList.remove("hidden");
@@ -647,7 +649,9 @@ async function doSearch() {
     if (csvValue === 0) {
       return 0;
     }
-    return custom;
+    // 基本還元率は「ふだんの店」の値。特典で高くなっている店（コンビニ7%など）を下げないよう、高いほうを使う。
+    // 特定の店で低くなることが分かっている場合は「店舗ごとの還元率」で登録する。
+    return Math.max(custom, csvValue);
   }
 
   // compile results: for each selected or available method show rate

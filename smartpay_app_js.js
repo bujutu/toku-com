@@ -1139,14 +1139,15 @@ suggestList.addEventListener("click", (e)=>{
   }
 });
 
-document.getElementById("clearCacheBtn").addEventListener("click", async () => {
-  const status = document.getElementById("clearStatus");
+// アップデート（設定画面のボタンと、右上メニューの「アップデート」から使う）
+// setStatus に進み具合のメッセージを渡す
+async function runAppUpdate(setStatus) {
   // オフラインで実行すると保存済みのアプリ本体を消してしまい、起動できなくなる
   if (!navigator.onLine) {
-    status.textContent = "オフラインのためアップデートできません。通信できる場所でお試しください。";
+    setStatus("オフラインのためアップデートできません。通信できる場所でお試しください。");
     return;
   }
-  status.textContent = "キャッシュ削除中…";
+  setStatus("キャッシュ削除中…");
 
   try {
     // 1) Service Worker の解除
@@ -1176,17 +1177,39 @@ document.getElementById("clearCacheBtn").addEventListener("click", async () => {
 
     // 4) アプリ本体をサーバーから取り直し、ブラウザのHTTPキャッシュに残った古い版を置き換える
     //    （Service Worker と Caches API を消しても、HTTPキャッシュは残るため）
-    await Promise.all(["./", "./index.html", "./smartpay_app_js.js", "./sw.js"]
+    await Promise.all(["./", "./index.html", "./smartpay_app_js.js", "./menu.js", "./sw.js"]
       .map(u => fetch(u, { cache: "reload" }).catch(() => null)));
 
     // 5) 還元率データをスプレッドシートから取り直す
     await refreshData();
     // 6) 新しいアプリで開き直す（画面に出ているのは古い版のままなので）
-    status.textContent = offlineDataDate
+    setStatus(offlineDataDate
       ? "アプリは更新しましたが、還元率データを取得できませんでした。再読み込みします…"
-      : "アプリと還元率データを更新しました。再読み込みします…";
+      : "アプリと還元率データを更新しました。再読み込みします…");
     setTimeout(() => location.reload(), offlineDataDate ? 2500 : 800);
   } catch (e) {
-    status.textContent = "エラーが発生しました: " + e;
+    setStatus("エラーが発生しました: " + e);
   }
+}
+document.getElementById("clearCacheBtn").addEventListener("click", () => {
+  const status = document.getElementById("clearStatus");
+  runAppUpdate(msg => { status.textContent = msg; });
 });
+
+// 右上メニュー（menu.js）から呼ぶ
+window.tokucomApp = {
+  showSearch() {
+    if (!page2.classList.contains("hidden")) saveBtn.click();
+    storeInput.focus();
+  },
+  openSettings() {
+    if (page2.classList.contains("hidden")) settingsBtn.click();
+    window.scrollTo(0, 0);
+  },
+  runUpdate: runAppUpdate,
+  // 店舗ごとの還元率の登録画面を「運営者に共有する」にチェックを入れた状態で開く
+  openShare() {
+    openEntryDialog(null, storeInput.value.trim());
+    if (SHARE_ENABLED) entryShare.checked = true;
+  }
+};

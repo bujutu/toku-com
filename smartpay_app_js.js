@@ -362,6 +362,8 @@ function campaignLabel(camp, today) {
 //    2) キャンペーンシートで「自治体」列に市区町村名を書いた行（au PAY・d払い・楽天ペイなどを手で追加する用）
 //       自治体: 「栃木県鹿沼市」または「鹿沼市」。複数は「、」区切り。店舗名が空なら全店舗扱い。
 //  - 対象店舗（中小店のみ、ポスター掲示店のみ など）は判定できないので、「対象店のみ」と注記して表示する。
+// 現在地のマーク（地図アプリでおなじみのしずく型のピン）
+const PIN_SVG = '<svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><path fill="#ea4335" d="M12 1.5C7.86 1.5 4.5 4.86 4.5 9c0 5.6 7.5 13.5 7.5 13.5S19.5 14.6 19.5 9c0-4.14-3.36-7.5-7.5-7.5z"/><circle cx="12" cy="9" r="2.8" fill="#fff"/></svg>';
 const LOCAL_CAMPAIGN_URL = "/data/paypay-jichitai.json";
 const GSI_REVERSE_URL = "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress";
 const GSI_MUNI_URL = "https://maps.gsi.go.jp/js/muni.js";
@@ -509,7 +511,7 @@ function localCampaignNoteHtml(camps) {
     return `<li>${escapeHtml(t)}${link}</li>`;
   }).join("");
   return `<div class="local-note">`
-    + `<div class="local-note-title">📍 現在地の自治体キャンペーンを反映しています</div>`
+    + `<div class="local-note-title">${PIN_SVG}現在地の自治体キャンペーンを反映しています</div>`
     + `<ul>${items}</ul>`
     + `<div>対象は、その市区町村内でキャンペーンのポスターを掲示しているお店だけです（大手チェーンや一部の店舗は対象外、店舗の規模で還元率が変わることもあります）。`
     + `対象かどうかは、店頭のポスターや決済アプリ（PayPayなら「近くのおトク」）で確認してください。</div>`
@@ -529,7 +531,7 @@ function renderLocalStatus() {
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const camps = localCampaignsToday(today);
-  const head = `<div class="local-area">📍 現在地: <strong>${escapeHtml(currentArea.label)}</strong>`
+  const head = `<div class="local-area">${PIN_SVG}現在地: <strong>${escapeHtml(currentArea.label)}</strong>`
     + ` <button type="button" class="local-clear">解除</button></div>`;
   if (camps.length === 0) {
     setLocalStatus(head + `<div class="local-none">開催中の自治体キャンペーンは見つかりませんでした。</div>`);

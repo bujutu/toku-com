@@ -23,9 +23,11 @@ GitHub Actions（.github/workflows/update-paypay-campaigns.yml）が毎日実行
 import json
 import os
 import re
+import ssl
 from datetime import date, datetime, timedelta, timezone
 
 import requests
+from requests.adapters import HTTPAdapter
 from bs4 import BeautifulSoup
 from jinja2 import Template
 
@@ -148,8 +150,25 @@ def clean_city(name):
     return name
 
 
+class LegacyRenegotiationAdapter(HTTPAdapter):
+    """
+    service.smt.docomo.ne.jp は古い TLS 再ネゴシエーションにしか対応しておらず、
+    GitHub Actions の Python（OpenSSL 3）では UNSAFE_LEGACY_RENEGOTIATION_DISABLED で接続できない。
+    このホストにだけ再ネゴシエーションを許可する（証明書の検証はそのまま行う）。
+    """
+    def init_poolmanager(self, *args, **kwargs):
+        ctx = ssl.create_default_context()
+        ctx.options |= getattr(ssl, "OP_LEGACY_SERVER_CONNECT", 0x4)
+        kwargs["ssl_context"] = ctx
+        return super().init_poolmanager(*args, **kwargs)
+
+
+SESSION = requests.Session()
+SESSION.mount("https://service.smt.docomo.ne.jp/", LegacyRenegotiationAdapter())
+
+
 def get(url, timeout=30):
-    res = requests.get(url, headers=HEADERS, timeout=timeout)
+    res = SESSION.get(url, headers=HEADERS, timeout=timeout)
     res.raise_for_status()
     return res
 

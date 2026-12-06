@@ -16,6 +16,8 @@ permalink: /articles/:title/
 
 plugins:
   - jekyll-sitemap
+  # 記事の URL を変えたとき、旧 URL から転送する（front matter の redirect_from）
+  - jekyll-redirect-from
 
 defaults:
   - scope:

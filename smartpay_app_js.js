@@ -358,18 +358,19 @@ function campaignLabel(camp, today) {
 //  - 位置情報（緯度・経度）は国土地理院の逆ジオコーダに送って市区町村コードに変えるだけで、
 //    端末にもサーバーにも保存しない。判定した市区町村もページを閉じるまでのメモリ上だけで持つ。
 //  - キャンペーンの元データ
-//    1) PayPay の自治体キャンペーン一覧を毎日自動で取り込んだ /data/paypay-jichitai.json（このリポジトリの GitHub Actions が更新。scripts/update_campaigns.py）
-//    2) キャンペーンシートで「自治体」列に市区町村名を書いた行（au PAY・d払い・楽天ペイなどを手で追加する用）
+//    1) PayPay・d払い・au PAY・楽天ペイの公式の自治体キャンペーン一覧を毎日自動で取り込んだ /data/jichitai-campaigns.json
+//       （このリポジトリの GitHub Actions が更新。scripts/update_campaigns.py）
+//    2) キャンペーンシートで「自治体」列に市区町村名を書いた行（メルペイなど一覧がないものや、自動で拾えないものを手で追加する用）
 //       自治体: 「栃木県鹿沼市」または「鹿沼市」。複数は「、」区切り。店舗名が空なら全店舗扱い。
 //  - 対象店舗（中小店のみ、ポスター掲示店のみ など）は判定できないので、「対象店のみ」と注記して表示する。
 // 現在地のマーク（地図アプリでおなじみのしずく型のピン）
 const PIN_SVG = '<svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1.5C7.86 1.5 4.5 4.86 4.5 9c0 5.6 7.5 13.5 7.5 13.5S19.5 14.6 19.5 9c0-4.14-3.36-7.5-7.5-7.5z"/><circle cx="12" cy="9" r="2.8" fill="#fff"/></svg>';
-const LOCAL_CAMPAIGN_URL = "/data/paypay-jichitai.json";
+const LOCAL_CAMPAIGN_URL = "/data/jichitai-campaigns.json";
 const GSI_REVERSE_URL = "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress";
 const GSI_MUNI_URL = "https://maps.gsi.go.jp/js/muni.js";
 const MUNI_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 let currentArea = null;      // { pref, city, parts, label } 判定した市区町村（保存しない）
-let localCampaignJson = null; // PayPay 自治体キャンペーンの JSON（campaigns 配列）
+let localCampaignJson = null; // 自治体キャンペーンの JSON（campaigns 配列）
 
 const PREF_RE = /^(北海道|東京都|京都府|大阪府|.{2,3}県)/;
 
@@ -383,8 +384,10 @@ function splitArea(text) {
 // キャンペーンの自治体（pref, city）が現在地（area）に当てはまるか
 //  政令市の区にいるときは「横浜市」「鶴見区」「横浜市鶴見区」のどれでも当てはまる。
 //  郡部の町村（「久慈郡　大子町」）は「大子町」で当てはまる。
+//  市区町村が空で都道府県だけのもの（楽天ペイの県限定キャンペーンなど）は、その都道府県内ならどこでも当てはまる。
 function areaMatches(pref, city, area) {
-  if (!area || !city) return false;
+  if (!area) return false;
+  if (!city) return !!pref && pref === area.pref;
   if (pref && area.pref && pref !== area.pref) return false;
   const c = normalizeText(city);
   return area.parts.some(p => normalizeText(p) === c) || normalizeText(area.city) === c;
@@ -471,17 +474,17 @@ function localCampaignsToday(today) {
     const end = parseDateLocal(c.end);
     if (!(rate > 0) || (start && today < start) || (end && today > end)) continue;
     list.push({ rate, start, end, methodId: resolveMethodId(c.method), method: c.method, store: "",
-      area: c.city, url: c.url || "", limit: c.limit || "", note: "" });
+      area: c.city || c.pref, url: c.url || "", limit: c.limit || "", note: c.note || "" });
   }
   for (const c of campaignData || []) {
-    const areas = String(c["自治体"] || "").split(/[,、]/).map(splitArea).filter(a => a.city);
+    const areas = String(c["自治体"] || "").split(/[,、]/).map(splitArea).filter(a => a.city || a.pref);
     const hit = areas.find(a => areaMatches(a.pref, a.city, currentArea));
     if (!hit) continue;
     const rate = parseFloat(String(c["還元率"]).normalize("NFKC"));
     if (Number.isNaN(rate) || !isCampaignActive(c, today)) continue;
     const store = normalizeText(c["店舗名"]) === "全店舗" ? "" : (c["店舗名"] || "");
     list.push({ rate, start: parseDateLocal(c["開始日"]), end: parseDateLocal(c["終了日"]),
-      methodId: resolveMethodId(c["決済手段"]), method: c["決済手段"], store, area: hit.city,
+      methodId: resolveMethodId(c["決済手段"]), method: c["決済手段"], store, area: hit.city || hit.pref,
       url: "", limit: "", note: c["備考"] || "" });
   }
   return list.filter(c => c.methodId);
@@ -507,6 +510,7 @@ function localCampaignNoteHtml(camps) {
     let t = `${c.area}の${mName}キャンペーン（最大${c.rate}%`;
     if (c.limit) t += `、付与上限 ${c.limit}`;
     t += "）";
+    if (c.note) t += ` ${c.note}`;
     const link = c.url ? ` <a href="${escapeHtml(c.url)}" target="_blank" rel="noopener">公式ページ</a>` : "";
     return `<li>${escapeHtml(t)}${link}</li>`;
   }).join("");

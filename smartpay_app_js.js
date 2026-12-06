@@ -199,7 +199,8 @@ function parseCSV(text) {
 
 // --- CSV loading ---
 // 取得に成功したCSVは localStorage に保存し、オフラインや取得失敗のときはそれを使う。
-const DATA_CACHE_KEYS = { stores: "cache_storeCsv", campaigns: "cache_campaignCsv" };
+const DATA_CACHE_KEYS = { stores: "cache_storeCsv", campaigns: "cache_campaignCsv",
+  local: "cache_localCampaignJson", muni: "cache_gsiMuni" };
 let offlineDataDate = null; // 保存済みデータで動いているとき、その取得日時(ms)。最新データなら null。
 let lastFreshAt = 0;        // 最新の店舗データを最後に取得できた時刻(ms)
 
@@ -328,6 +329,7 @@ function findActiveCampaign(storeName, methodId, today) {
   const store = normalizeText(storeName);
   let best = null;
   for (const c of campaignData) {
+    if (String(c["自治体"] || "").trim()) continue; // 自治体キャンペーンは現在地を判定したときだけ（findLocalCampaign）
     const cs = normalizeText(c["店舗名"]);
     if (cs !== store && cs !== "全店舗") continue;
     if (resolveMethodId(c["決済手段"]) !== methodId) continue;
@@ -340,7 +342,7 @@ function findActiveCampaign(storeName, methodId, today) {
 }
 
 function campaignLabel(camp, today) {
-  let text = "キャンペーン中";
+  let text = camp.local ? `${camp.area}キャンペーン・対象店のみ` : "キャンペーン中";
   if (camp.end) {
     const left = Math.round((camp.end - today) / 86400000);
     text += `（〜${camp.end.getMonth() + 1}/${camp.end.getDate()}`
@@ -349,6 +351,239 @@ function campaignLabel(camp, today) {
   if (camp.note) text += ` ${camp.note}`;
   return `<span class="campaign">${escapeHtml(text)}</span>`;
 }
+
+// --- 現在地の自治体キャンペーン ---
+// 「現在地の自治体キャンペーンを反映」を押したときだけ位置情報を取得し、市区町村を判定して、
+// その市区町村で開催中の自治体キャンペーン（PayPay など）の還元率を検索結果に反映する。
+//  - 位置情報（緯度・経度）は国土地理院の逆ジオコーダに送って市区町村コードに変えるだけで、
+//    端末にもサーバーにも保存しない。判定した市区町村もページを閉じるまでのメモリ上だけで持つ。
+//  - キャンペーンの元データ
+//    1) PayPay の自治体キャンペーン一覧を毎日自動で取り込んだ JSON（bujutu.github.io の GitHub Actions が更新）
+//    2) キャンペーンシートで「自治体」列に市区町村名を書いた行（au PAY・d払い・楽天ペイなどを手で追加する用）
+//       自治体: 「栃木県鹿沼市」または「鹿沼市」。複数は「、」区切り。店舗名が空なら全店舗扱い。
+//  - 対象店舗（中小店のみ、ポスター掲示店のみ など）は判定できないので、「対象店のみ」と注記して表示する。
+const LOCAL_CAMPAIGN_URL = "https://bujutu.github.io/assets/data/paypay-jichitai.json";
+const GSI_REVERSE_URL = "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress";
+const GSI_MUNI_URL = "https://maps.gsi.go.jp/js/muni.js";
+const MUNI_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+let currentArea = null;      // { pref, city, parts, label } 判定した市区町村（保存しない）
+let localCampaignJson = null; // PayPay 自治体キャンペーンの JSON（campaigns 配列）
+
+const PREF_RE = /^(北海道|東京都|京都府|大阪府|.{2,3}県)/;
+
+// 「栃木県鹿沼市」「鹿沼市」→ { pref, city }
+function splitArea(text) {
+  const s = String(text || "").normalize("NFKC").replace(/\s+/g, "");
+  const m = s.match(PREF_RE);
+  return m ? { pref: m[1], city: s.slice(m[1].length) } : { pref: "", city: s };
+}
+
+// キャンペーンの自治体（pref, city）が現在地（area）に当てはまるか
+//  政令市の区にいるときは「横浜市」「鶴見区」「横浜市鶴見区」のどれでも当てはまる。
+//  郡部の町村（「久慈郡　大子町」）は「大子町」で当てはまる。
+function areaMatches(pref, city, area) {
+  if (!area || !city) return false;
+  if (pref && area.pref && pref !== area.pref) return false;
+  const c = normalizeText(city);
+  return area.parts.some(p => normalizeText(p) === c) || normalizeText(area.city) === c;
+}
+
+// 国土地理院の市区町村コード表（muni.js）。1回取得したら端末に保存して使い回す（位置情報ではない）。
+async function loadMuniTable() {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(DATA_CACHE_KEYS.muni) || "null"); } catch (e) { /* 無視 */ }
+  if (saved && saved.table && Date.now() - saved.savedAt < MUNI_MAX_AGE_MS) return saved.table;
+  try {
+    const res = await fetch(GSI_MUNI_URL);
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const text = await res.text();
+    const table = {};
+    // GSI.MUNI_ARRAY["9205"] = '9,栃木県,9205,鹿沼市';
+    const re = /MUNI_ARRAY\["(\d+)"\]\s*=\s*'([^']*)'/g;
+    let m;
+    while ((m = re.exec(text))) {
+      const f = m[2].split(",");
+      if (f.length >= 4) table[m[1]] = [f[1], f[3]];
+    }
+    if (Object.keys(table).length === 0) throw new Error("unexpected muni.js");
+    try { localStorage.setItem(DATA_CACHE_KEYS.muni, JSON.stringify({ savedAt: Date.now(), table })); } catch (e) { /* 無視 */ }
+    return table;
+  } catch (e) {
+    if (saved && saved.table) return saved.table;
+    throw e;
+  }
+}
+
+async function loadLocalCampaignJson() {
+  try {
+    const res = await fetch(LOCAL_CAMPAIGN_URL, { cache: "no-cache" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    if (!Array.isArray(data.campaigns)) throw new Error("unexpected json");
+    try { localStorage.setItem(DATA_CACHE_KEYS.local, JSON.stringify({ savedAt: Date.now(), data })); } catch (e) { /* 無視 */ }
+    localCampaignJson = data.campaigns;
+  } catch (e) {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(DATA_CACHE_KEYS.local) || "null"); } catch (e2) { /* 無視 */ }
+    localCampaignJson = saved && saved.data && Array.isArray(saved.data.campaigns) ? saved.data.campaigns : [];
+    console.warn("Local campaign load failed:", e);
+  }
+}
+
+function getPosition() {
+  return new Promise((resolve, reject) => {
+    navigator.geolocation.getCurrentPosition(resolve, reject,
+      { enableHighAccuracy: false, timeout: 15000, maximumAge: 5 * 60 * 1000 });
+  });
+}
+
+// 緯度経度 → { pref, city, parts, label }
+async function detectArea() {
+  const pos = await getPosition();
+  const lat = pos.coords.latitude.toFixed(5);
+  const lon = pos.coords.longitude.toFixed(5);
+  const [geo, table] = await Promise.all([
+    fetch(`${GSI_REVERSE_URL}?lat=${lat}&lon=${lon}`).then(r => {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }),
+    loadMuniTable()
+  ]);
+  const code = geo && geo.results && String(Number(geo.results.muniCd));
+  const row = code && table[code];
+  if (!row) return null; // 海上・国外など
+  const [pref, name] = row;
+  const parts = name.split(/[\s　]+/).filter(Boolean);
+  return { pref, city: parts.join(""), parts, label: pref + parts.join("") };
+}
+
+// 現在地で今日有効な自治体キャンペーン（決済手段・店舗は問わない）
+// 1件 = { rate, start, end, methodId, method, store, area, url, limit, note }
+function localCampaignsToday(today) {
+  if (!currentArea) return [];
+  const list = [];
+  for (const c of localCampaignJson || []) {
+    if (!areaMatches(c.pref, c.city, currentArea)) continue;
+    const rate = Number(c.rate);
+    const start = parseDateLocal(c.start);
+    const end = parseDateLocal(c.end);
+    if (!(rate > 0) || (start && today < start) || (end && today > end)) continue;
+    list.push({ rate, start, end, methodId: resolveMethodId(c.method), method: c.method, store: "",
+      area: c.city, url: c.url || "", limit: c.limit || "", note: "" });
+  }
+  for (const c of campaignData || []) {
+    const areas = String(c["自治体"] || "").split(/[,、]/).map(splitArea).filter(a => a.city);
+    const hit = areas.find(a => areaMatches(a.pref, a.city, currentArea));
+    if (!hit) continue;
+    const rate = parseFloat(String(c["還元率"]).normalize("NFKC"));
+    if (Number.isNaN(rate) || !isCampaignActive(c, today)) continue;
+    const store = normalizeText(c["店舗名"]) === "全店舗" ? "" : (c["店舗名"] || "");
+    list.push({ rate, start: parseDateLocal(c["開始日"]), end: parseDateLocal(c["終了日"]),
+      methodId: resolveMethodId(c["決済手段"]), method: c["決済手段"], store, area: hit.city,
+      url: "", limit: "", note: c["備考"] || "" });
+  }
+  return list.filter(c => c.methodId);
+}
+
+// この店・この決済手段に当てはまる自治体キャンペーンのうち、最も還元率が高いもの
+function findLocalCampaign(storeName, methodId, today) {
+  const store = normalizeText(storeName);
+  let best = null;
+  for (const c of localCampaignsToday(today)) {
+    if (c.methodId !== methodId) continue;
+    if (c.store && normalizeText(c.store) !== store) continue;
+    if (!best || c.rate > best.rate) best = { ...c, local: true };
+  }
+  return best;
+}
+
+// 検索結果の下に出す、自治体キャンペーンの注意書き
+function localCampaignNoteHtml(camps) {
+  if (camps.length === 0) return "";
+  const items = camps.map(c => {
+    const mName = (methods.find(m => m.id === c.methodId) || {}).name || c.method;
+    let t = `${c.area}の${mName}キャンペーン（最大${c.rate}%`;
+    if (c.limit) t += `、付与上限 ${c.limit}`;
+    t += "）";
+    const link = c.url ? ` <a href="${escapeHtml(c.url)}" target="_blank" rel="noopener">公式ページ</a>` : "";
+    return `<li>${escapeHtml(t)}${link}</li>`;
+  }).join("");
+  return `<div class="local-note">`
+    + `<div class="local-note-title">📍 現在地の自治体キャンペーンを反映しています</div>`
+    + `<ul>${items}</ul>`
+    + `<div>対象は、その市区町村内でキャンペーンのポスターを掲示しているお店だけです（大手チェーンや一部の店舗は対象外、店舗の規模で還元率が変わることもあります）。`
+    + `対象かどうかは、店頭のポスターや決済アプリ（PayPayなら「近くのおトク」）で確認してください。</div>`
+    + `</div>`;
+}
+
+const localBtn = document.getElementById("localBtn");
+const localStatus = document.getElementById("localStatus");
+
+function setLocalStatus(html) {
+  localStatus.innerHTML = html;
+  localStatus.classList.toggle("hidden", !html);
+}
+
+function renderLocalStatus() {
+  if (!currentArea) { setLocalStatus(""); return; }
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const camps = localCampaignsToday(today);
+  const head = `<div class="local-area">📍 現在地: <strong>${escapeHtml(currentArea.label)}</strong>`
+    + ` <button type="button" class="local-clear">解除</button></div>`;
+  if (camps.length === 0) {
+    setLocalStatus(head + `<div class="local-none">開催中の自治体キャンペーンは見つかりませんでした。</div>`);
+    return;
+  }
+  const rows = camps.map(c => {
+    const mName = (methods.find(m => m.id === c.methodId) || {}).name || c.method;
+    const end = c.end ? `（〜${c.end.getMonth() + 1}/${c.end.getDate()}）` : "";
+    const store = c.store ? `${c.store}で ` : "";
+    return `<li>${escapeHtml(`${store}${mName} 最大${c.rate}%${end}`)}</li>`;
+  }).join("");
+  setLocalStatus(head + `<ul class="local-list">${rows}</ul>`
+    + `<div class="local-hint">店名を検索すると、この還元率で比べます。キャンペーンのポスターを掲示している対象店だけの還元率なので、店頭で確認してください。</div>`);
+}
+
+localStatus.addEventListener("click", (e) => {
+  if (!e.target.closest(".local-clear")) return;
+  currentArea = null;
+  renderLocalStatus();
+  if (!resultDiv.classList.contains("hidden") && storeInput.value.trim()) doSearch();
+});
+
+localBtn.addEventListener("click", async () => {
+  if (!("geolocation" in navigator)) {
+    setLocalStatus(`<div class="local-error">この端末・ブラウザでは位置情報を使えません。</div>`);
+    return;
+  }
+  localBtn.disabled = true;
+  setLocalStatus(`<div class="local-none">現在地を確認しています…</div>`);
+  let result = "error";
+  try {
+    if (campaignData === null) await loadCampaigns();
+    const [area] = await Promise.all([detectArea(), loadLocalCampaignJson()]);
+    if (!area) {
+      setLocalStatus(`<div class="local-error">現在地の市区町村を判定できませんでした（日本国内でお試しください）。</div>`);
+      return;
+    }
+    currentArea = area;
+    renderLocalStatus();
+    const now = new Date();
+    result = localCampaignsToday(new Date(now.getFullYear(), now.getMonth(), now.getDate())).length ? "match" : "none";
+    if (!resultDiv.classList.contains("hidden") && storeInput.value.trim()) doSearch();
+  } catch (e) {
+    console.warn("Local campaign detection failed:", e);
+    const denied = e && e.code === 1; // PERMISSION_DENIED
+    setLocalStatus(`<div class="local-error">${denied
+      ? "位置情報の利用が許可されていません。ブラウザの設定でこのサイトの位置情報を許可してから、もう一度押してください。"
+      : "現在地を取得できませんでした。電波の良い場所で、もう一度お試しください。"}</div>`);
+  } finally {
+    localBtn.disabled = false;
+    // 利用状況だけを記録する（場所の情報は送らない）
+    if (typeof gtag === "function") gtag("event", "local_campaign", { result });
+  }
+});
 
 // --- rendering methods list (page2) ---
 function renderMethodList() {
@@ -671,7 +906,9 @@ async function doSearch() {
     if (entry) return { rate: entry.rate, camp: null, entry };
     let rate = lookupRate(matchedRecord, mId);
     // 通常の還元率が 0 / 未設定（= その店で使えない）決済手段には適用しない。
-    const camp = findActiveCampaign(matchedName, mId, today);
+    let camp = findActiveCampaign(matchedName, mId, today);
+    const local = findLocalCampaign(matchedName, mId, today);
+    if (local && (!camp || local.rate > camp.rate)) camp = local;
     const useCamp = camp && rate > 0 && camp.rate > rate;
     if (useCamp) rate = camp.rate;
     return { rate, camp: useCamp ? camp : null, entry: null };
@@ -691,8 +928,13 @@ async function doSearch() {
   const bestHeld = Math.max(0, ...resultList.map(x => x.rate || 0));
   const recommendHtml = buildRecommendHtml(methodsToShow, bestHeld, effectiveRate, today);
 
+  // 実際に還元率へ反映した自治体キャンペーン（注意書き用）
+  const usedLocal = [...new Map(resultList.filter(x => x.camp && x.camp.local)
+    .map(x => [x.camp.area + x.camp.methodId, x.camp])).values()];
+
   resultDiv.classList.remove("hidden");
   resultDiv.innerHTML = noticeHtml(input, isFuzzyMatch) + `<strong>${escapeHtml(matchedName)}</strong><br><br>` + displayList.join("<br>")
+    + localCampaignNoteHtml(usedLocal)
     + `<button type="button" class="small secondary entry-open" data-store="${escapeHtml(matchedName)}">この店の還元率を登録する</button>`
     + recommendHtml;
 }

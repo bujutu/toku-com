@@ -8,8 +8,9 @@
   - 楽天ペイ : 楽天ペイのキャンペーン一覧 JSON から「◯◯市の対象店舗にて最大◯％還元」の題名で拾う
 メルペイ・ゆうちょPay などは公式の一覧がないので、キャンペーンシートの「自治体」列で手入力する。
 
-1. _posts/2026-12-06-paypay-jichitai-campaigns.md
-   一覧記事（https://tokucom.jp/articles/paypay-jichitai-campaigns/。URL は PayPay だけだったころのまま）。
+1. _posts/2026-12-06-jichitai-campaigns.md
+   一覧記事（https://tokucom.jp/articles/jichitai-campaigns/）。
+   PayPay だけだったころの /articles/paypay-jichitai-campaigns/ からは redirect_from で転送する。
    キャンペーンの中身が変わったときだけ書き換える（更新日時だけの変更ではコミットしない）。
 2. data/jichitai-campaigns.json
    アプリの「現在地の自治体キャンペーンを反映」が読むデータ。
@@ -18,7 +19,7 @@
 どれかの取得に失敗したとき（サイトに届かない・ページの作りが変わった）は、その決済手段だけ前回のデータを使い続ける。
 
 もとは bujutu.github.io（ブログ）で動いていたものを 2026-12-06 に移した。
-GitHub Actions（.github/workflows/update-paypay-campaigns.yml）が毎日実行する。
+GitHub Actions（.github/workflows/update-jichitai-campaigns.yml）が毎日実行する。
 """
 import json
 import os
@@ -56,8 +57,8 @@ PREF_RE = "(" + "|".join(PREFS) + ")"
 # 還元率がこれより高いもの（商店街イベントの「抽選で最大+100%」など）はアプリに出さない
 MAX_RATE = 50
 
-POST_PATH = "_posts/2026-12-06-paypay-jichitai-campaigns.md"
-TEMPLATE_PATH = "scripts/template_paypay_post.md.j2"
+POST_PATH = "_posts/2026-12-06-jichitai-campaigns.md"
+TEMPLATE_PATH = "scripts/template_jichitai_post.md.j2"
 JSON_PATH = "data/jichitai-campaigns.json"
 
 JST = timezone(timedelta(hours=9))

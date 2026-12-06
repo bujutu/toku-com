@@ -363,7 +363,7 @@ function campaignLabel(camp, today) {
 //       自治体: 「栃木県鹿沼市」または「鹿沼市」。複数は「、」区切り。店舗名が空なら全店舗扱い。
 //  - 対象店舗（中小店のみ、ポスター掲示店のみ など）は判定できないので、「対象店のみ」と注記して表示する。
 // 現在地のマーク（地図アプリでおなじみのしずく型のピン）
-const PIN_SVG = '<svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><path fill="#ea4335" d="M12 1.5C7.86 1.5 4.5 4.86 4.5 9c0 5.6 7.5 13.5 7.5 13.5S19.5 14.6 19.5 9c0-4.14-3.36-7.5-7.5-7.5z"/><circle cx="12" cy="9" r="2.8" fill="#fff"/></svg>';
+const PIN_SVG = '<svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1.5C7.86 1.5 4.5 4.86 4.5 9c0 5.6 7.5 13.5 7.5 13.5S19.5 14.6 19.5 9c0-4.14-3.36-7.5-7.5-7.5z"/><circle cx="12" cy="9" r="2.8" fill="#fff"/></svg>';
 const LOCAL_CAMPAIGN_URL = "/data/paypay-jichitai.json";
 const GSI_REVERSE_URL = "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress";
 const GSI_MUNI_URL = "https://maps.gsi.go.jp/js/muni.js";

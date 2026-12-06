@@ -1,0 +1,42 @@
+name: Update PayPay Campaigns
+
+# PayPay の自治体キャンペーンを毎日取り込み、一覧記事とアプリ用 JSON を更新する。
+# 中身が変わった日だけコミットする（もとはブログ bujutu.github.io で動いていたもの）。
+on:
+  schedule:
+    - cron: "0 9 * * *"   # 毎日 18:00（JST）
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  scrape_and_update:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r scripts/requirements.txt
+
+      - name: Run scraper
+        run: python scripts/update_campaigns.py
+
+      - name: Commit and push changes
+        run: |
+          git config --global user.name "github-actions"
+          git config --global user.email "actions@github.com"
+          git add _posts/2026-12-06-paypay-jichitai-campaigns.md data/paypay-jichitai.json
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "Auto-update PayPay campaigns"
+            git push
+          fi

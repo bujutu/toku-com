@@ -1,0 +1,72 @@
+{
+ "updated": "2026-12-06T13:45:08+09:00",
+ "source": "https://paypay.ne.jp/event/support-local/",
+ "campaigns": [
+  {
+   "pref": "秋田県",
+   "city": "秋田市",
+   "title": "秋田市 第2弾",
+   "method": "PayPay",
+   "rate": 30.0,
+   "start": "2027-01-04",
+   "end": "2027-01-31",
+   "limit": "6,000ポイント／回・6,000ポイント／期間",
+   "url": "https://paypay.ne.jp/notice/20261113/cp-jichitai/"
+  },
+  {
+   "pref": "茨城県",
+   "city": "稲敷市",
+   "title": "稲敷市",
+   "method": "PayPay",
+   "rate": 20.0,
+   "start": "2026-12-01",
+   "end": "2026-12-27",
+   "limit": "1,000ポイント／回・4,000ポイント／期間",
+   "url": "https://paypay.ne.jp/event/ibaraki-inashiki-city/"
+  },
+  {
+   "pref": "茨城県",
+   "city": "石岡市",
+   "title": "石岡市 第5弾",
+   "method": "PayPay",
+   "rate": 10.0,
+   "start": "2027-01-09",
+   "end": "2027-02-13",
+   "limit": "2,000ポイント／回・10,000ポイント／期間",
+   "url": "https://paypay.ne.jp/notice/20261130/cp-jichitai/"
+  },
+  {
+   "pref": "栃木県",
+   "city": "さくら市",
+   "title": "さくら市 第5弾",
+   "method": "PayPay",
+   "rate": 20.0,
+   "start": "2026-12-01",
+   "end": "2027-01-05",
+   "limit": "2,000ポイント／回・10,000ポイント／期間",
+   "url": "https://paypay.ne.jp/event/tochigi-sakura-city-20261201/"
+  },
+  {
+   "pref": "栃木県",
+   "city": "鹿沼市",
+   "title": "鹿沼市 第4弾",
+   "method": "PayPay",
+   "rate": 20.0,
+   "start": "2026-12-05",
+   "end": "2026-12-25",
+   "limit": "2,000ポイント／回および期間",
+   "url": "https://paypay.ne.jp/event/tochigi-kanuma-city-20261205/"
+  },
+  {
+   "pref": "山梨県",
+   "city": "上野原市",
+   "title": "上野原市 第5弾",
+   "method": "PayPay",
+   "rate": 25.0,
+   "start": "2026-12-01",
+   "end": "2027-01-31",
+   "limit": "2,500ポイント／回・5,000ポイント／月",
+   "url": "https://paypay.ne.jp/event/yamanashi-uenohara-city-20261201/"
+  }
+ ]
+}

@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-06T16:26:59+09:00",
+ "updated": "2026-12-06T16:39:07+09:00",
  "sources": {
   "PayPay": "https://paypay.ne.jp/event/support-local/",
   "d払い": "https://service.smt.docomo.ne.jp/keitai_payment/campaign/dpay_ouen/",
@@ -127,6 +127,18 @@
    "end": "2027-01-31",
    "limit": "10,000ポイント／回・40,000ポイント／期間",
    "url": "https://service.smt.docomo.ne.jp/keitai_payment/campaign/dpay_ouen/toshimamura_05/"
+  },
+  {
+   "pref": "富山県",
+   "city": "",
+   "title": "富山県の対象店舗にて最大20％還元",
+   "method": "楽天ペイ",
+   "rate": 10.0,
+   "start": "2026-10-01",
+   "end": "2026-12-31",
+   "limit": "1,500ポイント／期間",
+   "url": "https://pay.rakuten.co.jp/campaign/2026/1001-toyama/",
+   "note": "楽天ペイ独自の地域限定キャンペーン。楽天モバイル契約者はさらに+10%（合計最大20%）"
   },
   {
    "pref": "山梨県",

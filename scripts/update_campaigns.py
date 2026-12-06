@@ -222,9 +222,13 @@ def split_pref_city(text):
     return pref, c.group(2)
 
 
-def item(method, pref, city, title, rate, start, end, limit, url):
-    return {"pref": pref, "city": city, "title": title, "method": method,
-            "rate": rate, "start": start, "end": end, "limit": limit, "url": url}
+def item(method, pref, city, title, rate, start, end, limit, url, note=""):
+    """city が空のものは県内全域（アプリは都道府県だけで照合する）。note は記事とアプリに出す補足。"""
+    c = {"pref": pref, "city": city, "title": title, "method": method,
+         "rate": rate, "start": start, "end": end, "limit": limit, "url": url}
+    if note:
+        c["note"] = note
+    return c
 
 
 def fetch_paypay():
@@ -373,19 +377,32 @@ def fetch_rakuten():
         if not area:
             continue
         pref, city = area
-        if not city:
-            # 「富山県の対象店舗にて最大20％還元」は楽天独自の県限定キャンペーン（楽天モバイル契約者の上乗せ込み）で、
-            # 自治体のキャンペーンではないので入れない
-            continue
         rate = float(m.group(3))
-        if not 0 < rate <= MAX_RATE:
-            continue
         url = c.get("link") or ""
         start = (c.get("startDate") or "")[:10] or None
         end = (c.get("endDate") or "")[:10] or None
-        limit = points_limit(detail_text(url)) if url.startswith("https://pay.rakuten.co.jp/") else ""
-        campaigns.append(item("楽天ペイ", pref, city, title, rate, start, end, limit, url))
+        text = detail_text(url) if url.startswith("https://pay.rakuten.co.jp/") else ""
+        rate, note = rakuten_rate_for_everyone(text, rate)
+        if not 0 < rate <= MAX_RATE:
+            continue
+        if not city and not note:
+            note = "楽天ペイ独自の地域限定キャンペーン"
+        campaigns.append(item("楽天ペイ", pref, city, title, rate, start, end, points_limit(text), url, note))
     return campaigns
+
+
+def rakuten_rate_for_everyone(text, title_rate):
+    """
+    題名の「最大20％」に楽天モバイル契約者だけの上乗せが含まれていることがある（例: 富山県）。
+      【楽天ペイ利用特典】…最大10％分進呈 【楽天モバイルご契約者限定特典】…さらに最大＋10％分進呈
+    このときは誰でも受けられる率（10%）を使い、上乗せは補足に書く。
+    """
+    base = re.search(r"【楽天ペイ利用特典】[^【]*?最大\s*(\d+(?:\.\d+)?)\s*[％%]", text)
+    extra = re.search(r"【楽天モバイルご契約者限定特典】[^【]*?最大\s*[+＋]?\s*(\d+(?:\.\d+)?)\s*[％%]", text)
+    if base and extra:
+        b, e = float(base.group(1)), float(extra.group(1))
+        return b, f"楽天ペイ独自の地域限定キャンペーン。楽天モバイル契約者はさらに+{e:g}%（合計最大{b + e:g}%）"
+    return title_rate, ""
 
 
 FETCHERS = {"PayPay": fetch_paypay, "d払い": fetch_dpay, "au PAY": fetch_aupay, "楽天ペイ": fetch_rakuten}
@@ -468,6 +485,7 @@ def group_for_post(campaigns, today):
             "period": period,
             "rate": f"最大{rate:g}%" if rate else "要確認",
             "limit": c.get("limit") or "",
+            "note": c.get("note") or "",
             "title": c["title"],
             "url": c["url"],
         })

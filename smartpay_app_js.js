@@ -358,11 +358,11 @@ function campaignLabel(camp, today) {
 //  - 位置情報（緯度・経度）は国土地理院の逆ジオコーダに送って市区町村コードに変えるだけで、
 //    端末にもサーバーにも保存しない。判定した市区町村もページを閉じるまでのメモリ上だけで持つ。
 //  - キャンペーンの元データ
-//    1) PayPay の自治体キャンペーン一覧を毎日自動で取り込んだ JSON（bujutu.github.io の GitHub Actions が更新）
+//    1) PayPay の自治体キャンペーン一覧を毎日自動で取り込んだ /data/paypay-jichitai.json（このリポジトリの GitHub Actions が更新。scripts/update_campaigns.py）
 //    2) キャンペーンシートで「自治体」列に市区町村名を書いた行（au PAY・d払い・楽天ペイなどを手で追加する用）
 //       自治体: 「栃木県鹿沼市」または「鹿沼市」。複数は「、」区切り。店舗名が空なら全店舗扱い。
 //  - 対象店舗（中小店のみ、ポスター掲示店のみ など）は判定できないので、「対象店のみ」と注記して表示する。
-const LOCAL_CAMPAIGN_URL = "https://bujutu.github.io/assets/data/paypay-jichitai.json";
+const LOCAL_CAMPAIGN_URL = "/data/paypay-jichitai.json";
 const GSI_REVERSE_URL = "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress";
 const GSI_MUNI_URL = "https://maps.gsi.go.jp/js/muni.js";
 const MUNI_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;

@@ -547,29 +547,55 @@ function renderLocalStatus() {
     + `<div class="local-hint">店名を検索すると、この還元率で比べます。キャンペーンのポスターを掲示している対象店だけの還元率なので、店頭で確認してください。</div>`);
 }
 
+// 「解除」するまで反映を続ける設定。端末に保存するのは「オン」の印だけで、位置情報や市区町村は保存しない。
+// オンのあいだは、アプリを開くたび（と、しばらくしてから前面に戻ったとき）に現在地を取り直す。
+const LOCAL_AUTO_KEY = "localCampaignAuto";
+const LOCAL_REDETECT_MS = 10 * 60 * 1000;
+let lastLocalDetectAt = 0;
+let localDetecting = false;
+function localAutoOn() {
+  try { return localStorage.getItem(LOCAL_AUTO_KEY) === "1"; } catch (e) { return false; }
+}
+function setLocalAuto(on) {
+  try { on ? localStorage.setItem(LOCAL_AUTO_KEY, "1") : localStorage.removeItem(LOCAL_AUTO_KEY); } catch (e) { /* 無視 */ }
+}
+// 反映中（または自動で取得中）はボタンを隠し、現在地の表示と「解除」を出す
+function updateLocalBtn() {
+  localBtn.classList.toggle("hidden", !!currentArea || (localDetecting && localAutoOn()));
+}
+
 localStatus.addEventListener("click", (e) => {
   if (!e.target.closest(".local-clear")) return;
   currentArea = null;
+  setLocalAuto(false);
   renderLocalStatus();
+  updateLocalBtn();
   if (!resultDiv.classList.contains("hidden") && storeInput.value.trim()) doSearch();
 });
 
-localBtn.addEventListener("click", async () => {
+// auto: 設定がオンのため自動で取り直すとき（失敗しても設定は消さない。拒否されたときだけ消す）
+async function runLocalDetect(auto) {
+  if (localDetecting) return;
   if (!("geolocation" in navigator)) {
     setLocalStatus(`<div class="local-error">この端末・ブラウザでは位置情報を使えません。</div>`);
     return;
   }
+  localDetecting = true;
   localBtn.disabled = true;
-  setLocalStatus(`<div class="local-none">現在地を確認しています…</div>`);
+  updateLocalBtn();
+  if (!currentArea) setLocalStatus(`<div class="local-none">現在地を確認しています…</div>`);
   let result = "error";
   try {
     if (campaignData === null) await loadCampaigns();
     const [area] = await Promise.all([detectArea(), loadLocalCampaignJson()]);
     if (!area) {
+      currentArea = null;
       setLocalStatus(`<div class="local-error">現在地の市区町村を判定できませんでした（日本国内でお試しください）。</div>`);
       return;
     }
     currentArea = area;
+    lastLocalDetectAt = Date.now();
+    setLocalAuto(true);
     renderLocalStatus();
     const now = new Date();
     result = localCampaignsToday(new Date(now.getFullYear(), now.getMonth(), now.getDate())).length ? "match" : "none";
@@ -577,13 +603,26 @@ localBtn.addEventListener("click", async () => {
   } catch (e) {
     console.warn("Local campaign detection failed:", e);
     const denied = e && e.code === 1; // PERMISSION_DENIED
+    if (denied) setLocalAuto(false);
+    currentArea = null;
     setLocalStatus(`<div class="local-error">${denied
       ? "位置情報の利用が許可されていません。ブラウザの設定でこのサイトの位置情報を許可してから、もう一度押してください。"
       : "現在地を取得できませんでした。電波の良い場所で、もう一度お試しください。"}</div>`);
   } finally {
+    localDetecting = false;
     localBtn.disabled = false;
+    updateLocalBtn();
     // 利用状況だけを記録する（場所の情報は送らない）
-    if (typeof gtag === "function") gtag("event", "local_campaign", { result });
+    if (typeof gtag === "function") gtag("event", "local_campaign", { result, auto: auto ? 1 : 0 });
+  }
+}
+
+localBtn.addEventListener("click", () => runLocalDetect(false));
+
+// 設定がオンなら、開いたとき（初期化の最後）と、しばらくしてから前面に戻ったときに現在地を取り直す
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && localAutoOn() && Date.now() - lastLocalDetectAt > LOCAL_REDETECT_MS) {
+    runLocalDetect(true);
   }
 });
 
@@ -1359,6 +1398,7 @@ loadData().then(()=> { console.log("Initial CSV load attempted"); flushShares();
 loadCampaigns();
 renderMethodList();
 renderEntryList();
+if (localAutoOn()) runLocalDetect(true); // 「現在地の自治体キャンペーン」を解除していなければ自動で反映
 
 const suggestList = document.getElementById("suggestList");
 const storeInput = document.getElementById("storeInput");

@@ -1,0 +1,154 @@
+{
+ "updated": "2026-12-06T16:26:59+09:00",
+ "sources": {
+  "PayPay": "https://paypay.ne.jp/event/support-local/",
+  "d払い": "https://service.smt.docomo.ne.jp/keitai_payment/campaign/dpay_ouen/",
+  "au PAY": "https://media.aupay.wallet.auone.jp/dominant/",
+  "楽天ペイ": "https://pay.rakuten.co.jp/campaign/"
+ },
+ "campaigns": [
+  {
+   "pref": "秋田県",
+   "city": "秋田市",
+   "title": "秋田市 第2弾",
+   "method": "PayPay",
+   "rate": 30.0,
+   "start": "2027-01-04",
+   "end": "2027-01-31",
+   "limit": "6,000ポイント／回・6,000ポイント／期間",
+   "url": "https://paypay.ne.jp/notice/20261113/cp-jichitai/"
+  },
+  {
+   "pref": "茨城県",
+   "city": "石岡市",
+   "title": "石岡市 第5弾",
+   "method": "PayPay",
+   "rate": 10.0,
+   "start": "2027-01-09",
+   "end": "2027-02-13",
+   "limit": "2,000ポイント／回・10,000ポイント／期間",
+   "url": "https://paypay.ne.jp/notice/20261130/cp-jichitai/"
+  },
+  {
+   "pref": "茨城県",
+   "city": "稲敷市",
+   "title": "稲敷市",
+   "method": "PayPay",
+   "rate": 20.0,
+   "start": "2026-12-01",
+   "end": "2026-12-27",
+   "limit": "1,000ポイント／回・4,000ポイント／期間",
+   "url": "https://paypay.ne.jp/event/ibaraki-inashiki-city/"
+  },
+  {
+   "pref": "茨城県",
+   "city": "稲敷市",
+   "title": "茨城県 稲敷市",
+   "method": "d払い",
+   "rate": 20.0,
+   "start": "2026-12-01",
+   "end": "2026-12-27",
+   "limit": "1,000ポイント／回・4,000ポイント／期間",
+   "url": "https://service.smt.docomo.ne.jp/keitai_payment/campaign/dpay_ouen/inashiki_02/"
+  },
+  {
+   "pref": "茨城県",
+   "city": "稲敷市",
+   "title": "茨城県稲敷市",
+   "method": "au PAY",
+   "rate": 20.0,
+   "start": "2026-12-01",
+   "end": "2026-12-27",
+   "limit": "1,000円相当／回、大手・中小あわせて4,000円相当／期間",
+   "url": "https://media.aupay.wallet.auone.jp/dominant/lp/202612_inashiki/"
+  },
+  {
+   "pref": "茨城県",
+   "city": "稲敷市",
+   "title": "茨城県稲敷市の対象店舗にて最大20％還元",
+   "method": "楽天ペイ",
+   "rate": 20.0,
+   "start": "2026-12-01",
+   "end": "2026-12-27",
+   "limit": "1,000ポイント／回・4,000ポイント／期間",
+   "url": "https://pay.rakuten.co.jp/campaign/2026/1201-inashiki/"
+  },
+  {
+   "pref": "栃木県",
+   "city": "さくら市",
+   "title": "さくら市 第5弾",
+   "method": "PayPay",
+   "rate": 20.0,
+   "start": "2026-12-01",
+   "end": "2027-01-05",
+   "limit": "2,000ポイント／回・10,000ポイント／期間",
+   "url": "https://paypay.ne.jp/event/tochigi-sakura-city-20261201/"
+  },
+  {
+   "pref": "栃木県",
+   "city": "鹿沼市",
+   "title": "鹿沼市 第4弾",
+   "method": "PayPay",
+   "rate": 20.0,
+   "start": "2026-12-05",
+   "end": "2026-12-25",
+   "limit": "2,000ポイント／回および期間",
+   "url": "https://paypay.ne.jp/event/tochigi-kanuma-city-20261205/"
+  },
+  {
+   "pref": "栃木県",
+   "city": "鹿沼市",
+   "title": "栃木県 鹿沼市",
+   "method": "d払い",
+   "rate": 20.0,
+   "start": "2026-12-05",
+   "end": "2026-12-25",
+   "limit": "2,000ポイント／回・2,000ポイント／期間",
+   "url": "https://service.smt.docomo.ne.jp/keitai_payment/campaign/dpay_ouen/kanuma_04/"
+  },
+  {
+   "pref": "栃木県",
+   "city": "鹿沼市",
+   "title": "栃木県鹿沼市",
+   "method": "au PAY",
+   "rate": 20.0,
+   "start": "2026-12-05",
+   "end": "2026-12-25",
+   "limit": "2,000円相当／回・期間",
+   "url": "https://media.aupay.wallet.auone.jp/dominant/lp/202612_kanuma/"
+  },
+  {
+   "pref": "東京都",
+   "city": "利島村",
+   "title": "東京都 利島村",
+   "method": "d払い",
+   "rate": 30.0,
+   "start": "2026-10-01",
+   "end": "2027-01-31",
+   "limit": "10,000ポイント／回・40,000ポイント／期間",
+   "url": "https://service.smt.docomo.ne.jp/keitai_payment/campaign/dpay_ouen/toshimamura_05/"
+  },
+  {
+   "pref": "山梨県",
+   "city": "上野原市",
+   "title": "上野原市 第5弾",
+   "method": "PayPay",
+   "rate": 25.0,
+   "start": "2026-12-01",
+   "end": "2027-01-31",
+   "limit": "2,500ポイント／回・5,000ポイント／月",
+   "url": "https://paypay.ne.jp/event/yamanashi-uenohara-city-20261201/"
+  },
+  {
+   "pref": "大阪府",
+   "city": "枚方市",
+   "title": "大阪府 枚方市",
+   "method": "d払い",
+   "rate": 15.0,
+   "start": "2026-12-01",
+   "end": "2026-12-28",
+   "limit": "500ポイント／回・3,000ポイント／期間",
+   "url": "https://service.smt.docomo.ne.jp/keitai_payment/campaign/dpay_ouen/hirakata_03/"
+  }
+ ]
+}

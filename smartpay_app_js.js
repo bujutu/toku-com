@@ -358,18 +358,19 @@ function campaignLabel(camp, today) {
 //  - 位置情報（緯度・経度）は国土地理院の逆ジオコーダに送って市区町村コードに変えるだけで、
 //    端末にもサーバーにも保存しない。判定した市区町村もページを閉じるまでのメモリ上だけで持つ。
 //  - キャンペーンの元データ
-//    1) PayPay の自治体キャンペーン一覧を毎日自動で取り込んだ /data/paypay-jichitai.json（このリポジトリの GitHub Actions が更新。scripts/update_campaigns.py）
-//    2) キャンペーンシートで「自治体」列に市区町村名を書いた行（au PAY・d払い・楽天ペイなどを手で追加する用）
+//    1) PayPay・d払い・au PAY・楽天ペイの公式の自治体キャンペーン一覧を毎日自動で取り込んだ /data/jichitai-campaigns.json
+//       （このリポジトリの GitHub Actions が更新。scripts/update_campaigns.py）
+//    2) キャンペーンシートで「自治体」列に市区町村名を書いた行（メルペイなど一覧がないものや、自動で拾えないものを手で追加する用）
 //       自治体: 「栃木県鹿沼市」または「鹿沼市」。複数は「、」区切り。店舗名が空なら全店舗扱い。
 //  - 対象店舗（中小店のみ、ポスター掲示店のみ など）は判定できないので、「対象店のみ」と注記して表示する。
 // 現在地のマーク（地図アプリでおなじみのしずく型のピン）
 const PIN_SVG = '<svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1.5C7.86 1.5 4.5 4.86 4.5 9c0 5.6 7.5 13.5 7.5 13.5S19.5 14.6 19.5 9c0-4.14-3.36-7.5-7.5-7.5z"/><circle cx="12" cy="9" r="2.8" fill="#fff"/></svg>';
-const LOCAL_CAMPAIGN_URL = "/data/paypay-jichitai.json";
+const LOCAL_CAMPAIGN_URL = "/data/jichitai-campaigns.json";
 const GSI_REVERSE_URL = "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress";
 const GSI_MUNI_URL = "https://maps.gsi.go.jp/js/muni.js";
 const MUNI_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 let currentArea = null;      // { pref, city, parts, label } 判定した市区町村（保存しない）
-let localCampaignJson = null; // PayPay 自治体キャンペーンの JSON（campaigns 配列）
+let localCampaignJson = null; // 自治体キャンペーンの JSON（campaigns 配列）
 
 const PREF_RE = /^(北海道|東京都|京都府|大阪府|.{2,3}県)/;
 

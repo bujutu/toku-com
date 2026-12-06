@@ -4,13 +4,15 @@
 //
 // APP_SHELL のファイル構成を変えたときは CACHE の番号を上げること。
 // v2: ネットワーク取得時にブラウザのHTTPキャッシュを使わず、毎回サーバーに最新か確認するようにした。
-const CACHE = "tokucom-v2";
+// v3: 右上メニュー（menu.js）を追加。
+const CACHE = "tokucom-v3";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./how-to.html",
   "./privacypolicy.html",
   "./smartpay_app_js.js",
+  "./menu.js",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png"

@@ -430,6 +430,13 @@ def collect(today):
             print(f"::warning::{method} の取得に失敗したため前回のデータを使います: {e}")
             failed.append(method)
             got = [c for c in previous if c.get("method") == method]
+        else:
+            # 例外にならずに 0 件になったときは、ページの作りが変わった可能性があるので知らせる（データは今回の結果のまま）
+            still_open = [c for c in previous if c.get("method") == method
+                          and not (c.get("end") and c["end"] < today.isoformat())]
+            if not got and still_open:
+                print(f"::warning::{method} の取得結果が 0 件でした（前回は期間中のものが {len(still_open)} 件）。"
+                      "ページの作りが変わった可能性があります")
         campaigns.extend(got)
 
     # 終わったものを除き、同じものの重複をなくして、都道府県順→市区町村→決済手段の順に並べる

@@ -4,7 +4,7 @@ name: Update Jichitai Campaigns
 # 中身が変わった日だけコミットする（もとはブログ bujutu.github.io で動いていたもの）。
 on:
   schedule:
-    - cron: "0 9 * * *"   # 毎日 18:00（JST）
+    - cron: "17 9 * * *"  # 毎日 18:17（JST）。ちょうど0分は GitHub が混んで実行が落ちやすいのでずらす
   workflow_dispatch:
 
 permissions:

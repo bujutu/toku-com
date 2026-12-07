@@ -51,6 +51,7 @@ const methods = [
   { id: "epos_card", name: "エポスカード" },
   { id: "amex", name: "AMEXカード" },
   { id: "famima_card", name: "ファミマカード" },
+  { id: "aeon_card", name: "イオンカード" },
   { id: "ana_card", name: "ANAカード" },
   { id: "jal_card", name: "JALカード" }
 ];
@@ -92,6 +93,7 @@ const columnMap = {
   epos_card: ["エポスカード", "EPOSカード", "epos_card"],
   amex: ["AMEX", "amex", "Amex", "アメックス"],
   famima_card: ["ファミマカード", "ファミマTカード", "famima_card"],
+  aeon_card: ["イオンカード", "イオンカードセレクト", "aeon_card"],
   ana_card: ["ANAカード", "ana_card"],
   jal_card: ["JALカード", "jal_card"]
 };

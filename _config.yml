@@ -29,3 +29,4 @@ defaults:
 exclude:
   - README.md
   - scripts/
+  - worker/

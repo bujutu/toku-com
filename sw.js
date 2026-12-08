@@ -1,6 +1,6 @@
 // アプリ本体（HTML/JS/アイコン）を端末に保存し、オフラインでも起動できるようにする。
 // オンライン時は常にネットワークの最新版を優先し、取得できないときだけ保存済みのものを返す。
-// 還元率データ（データ API）はここでは扱わず、アプリ側が localStorage に保存する。
+// 還元率データ（Googleスプレッドシート）はここでは扱わず、アプリ側が localStorage に保存する。
 //
 // APP_SHELL のファイル構成を変えたときは CACHE の番号を上げること。
 // v2: ネットワーク取得時にブラウザのHTTPキャッシュを使わず、毎回サーバーに最新か確認するようにした。
@@ -37,7 +37,7 @@ self.addEventListener("activate", event => {
 
 self.addEventListener("fetch", event => {
   const request = event.request;
-  // 自サイトのGETだけを扱う。データ API・Analytics・広告などはブラウザに任せる。
+  // 自サイトのGETだけを扱う。スプレッドシート・Analytics・広告などはブラウザに任せる。
   if (request.method !== "GET") return;
   if (new URL(request.url).origin !== self.location.origin) return;
   event.respondWith(networkFirst(request));

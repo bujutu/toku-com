@@ -1,0 +1,17 @@
+# トクコムの還元率データ API（Cloudflare Workers）。手順は README.md
+name = "tokucom-data"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# シートの URL はシークレット（STORES_CSV_URL / CAMPAIGNS_CSV_URL）としてダッシュボードで設定する。
+[vars]
+ALLOWED_ORIGINS = "https://tokucom.jp"
+
+# 1つの IP から 60 秒に 30 回まで（超えたら 429）。
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 30
+  period = 60

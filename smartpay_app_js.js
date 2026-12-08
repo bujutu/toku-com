@@ -1,6 +1,6 @@
 /*
   smartpay_app_js.js
-  - Fetches CSV data from the provided Google Sheets URL
+  - Fetches rate/campaign CSV data from the data API (worker/)
   - Renders UI in index.html
   - Implements:
     * default selections
@@ -9,10 +9,8 @@
     * selected methods and custom rates saved in localStorage
 */
 
-const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQYRcz7Ax_jhyqIqM2IGwZIge9vTJFyop8mPK9VOfGWTgsotACeKiAzkwMreqhgYA/pub?output=csv";
-
-// キャンペーンシート（別タブ）を「ウェブに公開」→ CSV で取得したURLを設定する。空なら無効。
-const CAMPAIGN_CSV_URL = "https://docs.google.com/spreadsheets/d/1szZ40da-dPv7_L3e_rrYmrbqFT1XmPdMjfvH8jW2zw4/export?format=csv";
+// 還元率データ API（worker/ の Cloudflare Worker）。店舗の還元率とキャンペーンの CSV を1回でまとめて返す。
+const DATA_API_URL = "https://tokucom-data.WORKERS_SUBDOMAIN.workers.dev/data";
 
 let storeData = []; // array of objects from CSV
 let campaignData = null; // null = 未読込 / array = 読込済み
@@ -206,13 +204,28 @@ const DATA_CACHE_KEYS = { stores: "cache_storeCsv", campaigns: "cache_campaignCs
 let offlineDataDate = null; // 保存済みデータで動いているとき、その取得日時(ms)。最新データなら null。
 let lastFreshAt = 0;        // 最新の店舗データを最後に取得できた時刻(ms)
 
+// データ API は1回の取得で店舗・キャンペーンの両方を返すので、続けて呼ばれたときは同じ結果を使う
+const BUNDLE_REUSE_MS = 10 * 1000;
+let bundleRequest = null; // { promise, at }
+function fetchBundle() {
+  if (!bundleRequest || Date.now() - bundleRequest.at > BUNDLE_REUSE_MS) {
+    const promise = fetch(DATA_API_URL).then(res => {
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    });
+    bundleRequest = { promise, at: Date.now() };
+    promise.catch(() => { if (bundleRequest && bundleRequest.promise === promise) bundleRequest = null; });
+  }
+  return bundleRequest.promise;
+}
+
+// part: "stores" | "campaigns"
 // 戻り値: { text, savedAt }  savedAt は最新を取得できたら null、保存済みを使ったら取得日時(ms)
-async function fetchCsv(url, cacheKey, requiredHeader) {
+async function fetchCsv(part, cacheKey, requiredHeader) {
   try {
-    const res = await fetch(url, {cache: "no-store"});
-    if (!res.ok) throw new Error("HTTP " + res.status);
-    const text = (await res.text()).replace(/^\uFEFF/, "");
-    // エラーページなどCSV以外が返ってきた場合は採用しない
+    const bundle = await fetchBundle();
+    const text = String(bundle[part] || "").replace(/^\uFEFF/, "");
+    // 想定外の中身だった場合は採用しない
     if (!text.split(/\r?\n/, 1)[0].includes(requiredHeader)) throw new Error("unexpected response");
     try {
       localStorage.setItem(cacheKey, JSON.stringify({ savedAt: Date.now(), text }));
@@ -241,7 +254,7 @@ function csvToObjects(text) {
 
 async function loadData() {
   try {
-    const { text, savedAt } = await fetchCsv(CSV_URL, DATA_CACHE_KEYS.stores, "店舗名");
+    const { text, savedAt } = await fetchCsv("stores", DATA_CACHE_KEYS.stores, "店舗名");
     // 店舗名のない行（区切り行など）は除外
     storeData = csvToObjects(text).filter(o => (o["店舗名"] || o["name"] || "") !== "");
     offlineDataDate = savedAt;
@@ -260,9 +273,8 @@ async function loadData() {
 //  日付    : 5,15,25 や 末日 （空 = 毎日）  ※曜日と日付の両方を書いた場合は両方に合致した日のみ
 //  開始日/終了日 : 2026/11/30 形式（空 = 無期限、終了日はその日を含む）
 async function loadCampaigns() {
-  if (!CAMPAIGN_CSV_URL) { campaignData = []; return; }
   try {
-    const { text } = await fetchCsv(CAMPAIGN_CSV_URL, DATA_CACHE_KEYS.campaigns, "店舗名");
+    const { text } = await fetchCsv("campaigns", DATA_CACHE_KEYS.campaigns, "店舗名");
     campaignData = csvToObjects(text);
     console.log("Campaigns loaded, rows:", campaignData.length);
   } catch (e) {
@@ -1470,7 +1482,7 @@ async function runAppUpdate(setStatus) {
     await Promise.all(["./", "./index.html", "./smartpay_app_js.js", "./menu.js", "./sw.js"]
       .map(u => fetch(u, { cache: "reload" }).catch(() => null)));
 
-    // 5) 還元率データをスプレッドシートから取り直す
+    // 5) 還元率データを取り直す
     await refreshData();
     // 6) 新しいアプリで開き直す（画面に出ているのは古い版のままなので）
     setStatus(offlineDataDate

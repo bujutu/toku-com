@@ -46,6 +46,17 @@
     .method-row .name { flex: 1; text-align: left; word-break: break-word; line-height: 1.3; }
     .method-row .mr-rate { flex: 0 0 42%; width: auto; margin: 0; border-radius: 0; border-left: 1px solid #d6dde8; background: transparent; color: #666; font-size: 13px; padding: 8px; text-align: right; }
     .method-row .mr-rate.set { color: red; font-weight: bold; }
+    .method-row.custom { background: #fff8ec; }
+    /* 「詳細を表示」：支払方法のくくり。押すと中の項目が開く */
+    .method-groups { margin-top: 12px; border-top: 1px solid #e3e3e3; padding-top: 6px; }
+    .grp-head { display: flex; align-items: center; gap: 8px; background: white; color: #111; border: 1px solid #d6dde8; border-radius: 6px; margin: 6px 0; padding: 12px; text-align: left; font-weight: bold; }
+    .grp-head .grp-name { flex: 1; }
+    .grp-head .grp-count { font-size: 12px; font-weight: normal; color: #1366d6; }
+    .grp-head .grp-arrow { color: #666; }
+    .grp-head.grp-add { color: #1366d6; border-style: dashed; border-color: #1366d6; }
+    .grp-body { margin: 0 0 8px 10px; }
+    .method-notice { background: #fff3dc; color: #5a4300; border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; font-size: 13px; line-height: 1.5; }
+    .method-notice-close { width: auto; display: block; margin: 6px 0 0 auto; padding: 4px 12px; font-size: 12px; background: white; color: #5a4300; border: 1px solid #e0c58a; }
 
     .cash-only { display: inline-block; background: #eee; color: #333; font-weight: bold; padding: 4px 12px; border-radius: 6px; }
     .campaign { display: inline-block; background: #fff3cd; color: #8a5a00; font-size: 12px; padding: 1px 6px; border-radius: 4px; margin-left: 4px; }
@@ -164,7 +175,7 @@
   <div id="page2" class="container hidden">
     <section class="set-card set-own">
       <h3>持っている決済手段</h3>
-      <p class="hint">チェックを入れた決済手段で還元率を比べます。行の右側を押すと、その決済手段の基本還元率を設定できます。</p>
+      <p class="hint">チェックを入れた決済手段で還元率を比べます。行の右側を押すと、その決済手段の基本還元率を設定できます。「詳細を表示」から、ほかのカードやQRコード決済を選んだり、一覧にない支払方法を追加したりできます。</p>
       <div id="methodList" class="method-list" aria-label="決済手段一覧"></div>
       <div style="display:flex; gap:8px; margin-top:8px;">
         <button id="showMoreBtn">詳細を表示</button>
@@ -236,6 +247,24 @@
       <button id="entrySave">保存</button>
       <button id="entryDelete" class="secondary">削除</button>
       <button id="entryClose" class="secondary">閉じる</button>
+    </div>
+  </div>
+
+  <!-- 一覧にない支払方法を追加 -->
+  <div id="customDialog" class="dialog hidden" role="dialog" aria-modal="true" aria-labelledby="customTitle">
+    <strong id="customTitle">一覧にない支払方法を追加</strong>
+    <label class="field">支払方法の名前
+      <input id="customName" placeholder="例: dカード、nanaco" autocomplete="off">
+    </label>
+    <label class="field">基本還元率（%）
+      <input id="customRate" type="number" min="0" max="100" step="0.1" inputmode="decimal" placeholder="例: 1">
+    </label>
+    <div class="share-note" style="margin-left:0;">どの店でもこの還元率で比べます。特定の店で違う場合は「店舗ごとの還元率」で登録してください。追加した支払方法の名前は、一覧に加えるものを決めるために匿名で集計します。</div>
+    <div id="customStatus" class="entry-status" role="alert"></div>
+    <div style="display:flex; gap:8px; margin-top:8px;">
+      <button id="customSave">保存</button>
+      <button id="customDelete" class="secondary">削除</button>
+      <button id="customClose" class="secondary">閉じる</button>
     </div>
   </div>
 

@@ -14,86 +14,82 @@ const DATA_API_URL = "https://tokucom-data.tokucom.workers.dev/data";
 
 let storeData = []; // array of objects from CSV
 let campaignData = null; // null = 未読込 / array = 読込済み
+// 還元率の列（シートの列・キャンペーン・店舗ごとの登録はこの id で扱う）
+//  group: 設定画面のくくり（credit / qr / ic）。各くくりの中は、利用者の多い順（目安）に並べる。
 const methods = [
-  // Main（デフォルトで選択され、簡略表示で先頭6件として表示される）
-  { id: "smbc_touch", name: "三井住友カード（スマホタッチ）" },
-  { id: "mufg_card", name: "三菱UFJカード" },
-  { id: "jcb_w", name: "JCBカード W" },
-  { id: "credit_1.0", name: "クレカ（1%）" },
-  { id: "ic_other", name: "交通系IC" },
-  { id: "paypay", name: "PayPay" },
+  // クレジットカード
+  { id: "rakuten_card", name: "楽天カード", group: "credit" },
+  { id: "smbc_touch", name: "三井住友カード（スマホタッチ）", group: "credit" },
+  { id: "smbc_card", name: "三井住友カード（スマホタッチ以外）", group: "credit" },
+  { id: "aeon_card", name: "イオンカード", group: "credit" },
+  { id: "olive_touch", name: "Olive（スマホタッチ）", group: "credit" },
+  { id: "olive_card", name: "Olive（スマホタッチ以外）", group: "credit" },
+  { id: "epos_card", name: "エポスカード", group: "credit" },
+  { id: "jcb_w", name: "JCBカード W", group: "credit" },
+  { id: "mufg_card", name: "三菱UFJカード", group: "credit" },
+  { id: "recruit_card", name: "リクルートカード", group: "credit" },
+  { id: "famima_card", name: "ファミマカード", group: "credit" },
+  { id: "ana_card", name: "ANAカード", group: "credit" },
+  { id: "jal_card", name: "JALカード", group: "credit" },
+  { id: "amex", name: "アメックス（アメリカン・エキスプレス発行）", group: "credit" },
 
-  // QRコード決済系
-  { id: "d_barai", name: "d払い" },
-  { id: "rakuten_pay", name: "楽天ペイ" },
-  { id: "au_pay", name: "au PAY" },
-  { id: "aeon_pay", name: "AEON Pay" },
-  
-  // 交通系IC系
-  { id: "suica", name: "Suica" },
-  { id: "pasmo", name: "PASMO" },
+  // QRコード決済
+  { id: "paypay", name: "PayPay", group: "qr" },
+  { id: "rakuten_pay", name: "楽天ペイ", group: "qr" },
+  { id: "d_barai", name: "d払い", group: "qr" },
+  { id: "au_pay", name: "au PAY", group: "qr" },
+  { id: "aeon_pay", name: "AEON Pay", group: "qr" },
 
-  // 非接触決済（タッチ決済）
-  { id: "id", name: "iD" },
-  { id: "quicpay", name: "QUICPay" },
-  { id: "visa_touch", name: "Visaのタッチ決済" },
-  { id: "mastercard_touch", name: "Mastercard®タッチ決済" },
-
-  // クレジットカード（ブランド・代表カード例）
-  { id: "credit_0.5", name: "クレカ（0.5%）" },
-  { id: "rakuten_card", name: "楽天カード" },
-  { id: "smbc_card", name: "三井住友カード" },
-  { id: "olive_touch", name: "Olive（スマホタッチ）" },
-  { id: "olive_card", name: "Olive" },
-  { id: "recruit_card", name: "リクルートカード" },
-  { id: "epos_card", name: "エポスカード" },
-  { id: "amex", name: "AMEXカード" },
-  { id: "famima_card", name: "ファミマカード" },
-  { id: "aeon_card", name: "イオンカード" },
-  { id: "ana_card", name: "ANAカード" },
-  { id: "jal_card", name: "JALカード" }
+  // 交通系IC
+  { id: "ic_other", name: "交通系IC（Suica・PASMOなど）", group: "ic" }
 ];
-const DEFAULT_COUNT = 6;
-const topIds = methods.slice(0, DEFAULT_COUNT).map(m => m.id);
-const elseIds = methods.slice(DEFAULT_COUNT).map(m => m.id);
+
+// 設定画面で選ぶ項目。1枚のカードで払い方によって還元率が違うもの（三井住友カード・Olive）は、
+// 1項目で複数の列をまとめて選ぶ（検索結果には払い方ごとに並ぶ）。
+const PICKS = (() => {
+  const combined = {
+    smbc_touch: { id: "smbc", name: "三井住友カード", cols: ["smbc_touch", "smbc_card"] },
+    olive_touch: { id: "olive", name: "Olive", cols: ["olive_touch", "olive_card"] }
+  };
+  const skip = new Set(["smbc_card", "olive_card"]);
+  return methods.filter(m => !skip.has(m.id))
+    .map(m => combined[m.id] ? { ...combined[m.id], group: m.group } : { id: m.id, name: m.name, group: m.group, cols: [m.id] });
+})();
+const PICK_GROUPS = [
+  { id: "credit", name: "クレジットカード" },
+  { id: "qr", name: "QRコード決済" },
+  { id: "ic", name: "交通系IC" }
+];
+// 設定画面の上に常に出す項目（初期選択）。自分で追加した支払方法もこの下に並ぶ。
+const TOP_PICK_IDS = ["smbc", "mufg_card", "jcb_w", "ic_other", "paypay"];
 
 // CSVの列名（決済手段名）と method id の対応
 // 先頭が今の表記。旧表記（2026-11-23 以前のシートの列名）も読めるように残している。
 // 照合は normalizeText で行うので、全角・半角の括弧や％、空白の違いは区別しない。
 const columnMap = {
-  //main
-  paypay: ["PayPay", "paypay"],
-  ic_other: ["交通系IC", "ic_other"],
-  "credit_0.5": ["クレカ（0.5%）", "クレジットカード0.5%", "credit_0.5"],
-  "credit_1.0": ["クレカ（1%）", "クレジットカード1%", "credit_1.0"],
+  // クレカ
+  rakuten_card: ["楽天カード", "Rakuten Card", "rakuten_card"],
+  smbc_card: ["三井住友カード", "三井住友カード（スマホタッチ以外）", "SMBCカード", "smbc_card"],
+  smbc_touch: ["三井住友カード（スマホタッチ）", "SMBCタッチ", "smbc_touch"],
+  olive_touch: ["Olive（スマホタッチ）", "Oliveタッチ", "olive_touch"],
+  olive_card: ["Olive", "Olive（スマホタッチ以外）", "Oliveフレキシブルペイ", "オリーブ", "olive_card"],
+  mufg_card: ["三菱UFJカード", "mufg_card"],
+  jcb_w: ["JCBカード W", "jcb_w"],
+  recruit_card: ["リクルートカード", "recruit_card"],
+  epos_card: ["エポスカード", "EPOSカード", "epos_card"],
+  amex: ["アメックス", "アメックス（アメリカン・エキスプレス発行）", "AMEX", "amex", "Amex"],
+  famima_card: ["ファミマカード", "ファミマTカード", "famima_card"],
+  aeon_card: ["イオンカード", "イオンカードセレクト", "aeon_card"],
+  ana_card: ["ANAカード", "ana_card"],
+  jal_card: ["JALカード", "jal_card"],
   // QR
+  paypay: ["PayPay", "paypay"],
   d_barai: ["d払い", "d_barai"],
   rakuten_pay: ["楽天ペイ", "楽天Pay", "RakutenPay", "rakuten_pay"],
   au_pay: ["au PAY", "au_pay"],
   aeon_pay: ["AEON Pay", "イオンペイ", "aeon_pay"],
   // 交通系
-  suica: ["Suica", "Suica / モバイルSuica", "suica"],
-  pasmo: ["PASMO", "PASMO / モバイルPASMO", "pasmo"],
-  // タッチ決済
-  id: ["iD", "id"],
-  quicpay: ["QUICPay", "quicpay"],
-  visa_touch: ["Visaのタッチ決済", "Visaタッチ", "visa_touch"],
-  mastercard_touch: ["Mastercard®タッチ決済", "Mastercardタッチ", "mastercard_touch"],
-  // クレカ
-  rakuten_card: ["楽天カード", "Rakuten Card", "rakuten_card"],
-  smbc_card: ["三井住友カード", "SMBCカード", "smbc_card"],
-  smbc_touch: ["三井住友カード（スマホタッチ）", "SMBCタッチ", "smbc_touch"],
-  olive_touch: ["Olive（スマホタッチ）", "Oliveタッチ", "olive_touch"],
-  olive_card: ["Olive", "Oliveフレキシブルペイ", "オリーブ", "olive_card"],
-  mufg_card: ["三菱UFJカード", "mufg_card"],
-  jcb_w: ["JCBカード W", "jcb_w"],
-  recruit_card: ["リクルートカード", "recruit_card"],
-  epos_card: ["エポスカード", "EPOSカード", "epos_card"],
-  amex: ["AMEX", "amex", "Amex", "アメックス"],
-  famima_card: ["ファミマカード", "ファミマTカード", "famima_card"],
-  aeon_card: ["イオンカード", "イオンカードセレクト", "aeon_card"],
-  ana_card: ["ANAカード", "ana_card"],
-  jal_card: ["JALカード", "jal_card"]
+  ic_other: ["交通系IC", "交通系IC（Suica・PASMOなど）", "Suica", "PASMO", "ic_other"]
 };
 
 // --- おすすめ枠（持っていない高還元カード） ---
@@ -142,15 +138,26 @@ function isValidRate(n) {
 }
 
 // --- storage helpers ---
+// myMethods   : 選んでいる列の id と、自分で追加した支払方法の id（"custom:…"）の配列
+// customRates : 列の id → 基本還元率
+// customMethods: 自分で追加した支払方法 [{ id: "custom:…", name, rate }]
 function loadSettings() {
-  // default
-  return JSON.parse(localStorage.getItem("myMethods") || '["smbc_touch","mufg_card","jcb_w","credit_1.0","ic_other","paypay"]');
+  try {
+    const v = JSON.parse(localStorage.getItem("myMethods"));
+    if (Array.isArray(v)) return v;
+  } catch (e) { /* 壊れていたら初期値 */ }
+  return defaultSelection();
 }
 function saveSettings(list) {
   localStorage.setItem("myMethods", JSON.stringify(list));
 }
+function defaultSelection() {
+  return PICKS.filter(p => TOP_PICK_IDS.includes(p.id)).flatMap(p => p.cols);
+}
 function loadCustomRates() {
-  const obj = JSON.parse(localStorage.getItem("customRates") || "{}");
+  let obj;
+  try { obj = JSON.parse(localStorage.getItem("customRates") || "{}"); } catch (e) { obj = {}; }
+  if (!obj || typeof obj !== "object") obj = {};
   // 過去に保存された負数などの不正な値は無視する
   for (const k of Object.keys(obj)) {
     if (!isValidRate(obj[k])) delete obj[k];
@@ -159,6 +166,137 @@ function loadCustomRates() {
 }
 function saveCustomRates(obj) {
   localStorage.setItem("customRates", JSON.stringify(obj));
+}
+
+// --- 自分で追加した支払方法（一覧にない支払方法） ---
+// シートに列がないので、どの店でも登録した基本還元率で比べる（店舗ごとの還元率の登録があればそちらを優先）。
+const CUSTOM_METHODS_KEY = "customMethods";
+const CUSTOM_PREFIX = "custom:";
+const MAX_CUSTOM_NAME = 30;
+function isCustomId(id) { return String(id).startsWith(CUSTOM_PREFIX); }
+function loadCustomMethods() {
+  let list;
+  try { list = JSON.parse(localStorage.getItem(CUSTOM_METHODS_KEY) || "[]"); } catch (e) { list = []; }
+  if (!Array.isArray(list)) return [];
+  return list.filter(m => m && isCustomId(m.id) && typeof m.name === "string" && m.name.trim() && isValidRate(m.rate));
+}
+function saveCustomMethods(list) {
+  localStorage.setItem(CUSTOM_METHODS_KEY, JSON.stringify(list));
+}
+function newCustomId() {
+  return CUSTOM_PREFIX + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+}
+function findCustomMethod(id) {
+  return loadCustomMethods().find(m => m.id === id) || null;
+}
+// 名前（表記ゆれは区別しない）から、自分で追加した支払方法を探す
+function findCustomByName(name) {
+  const n = normalizeText(name);
+  return n ? loadCustomMethods().find(m => normalizeText(m.name) === n) || null : null;
+}
+// 一覧の列・自分で追加した支払方法のどちらか（見つからなければ null）
+function resolveAnyMethodId(name) {
+  const c = findCustomByName(name);
+  return resolveMethodId(name) || (c ? c.id : null);
+}
+
+// --- 支払方法の一覧を見直したときの移行（2026-12） ---
+// 外した項目（Visa・Mastercardのタッチ決済、iD、QUICPay、クレカ（0.5%）（1%））を選んでいた人は、
+// 同じ名前・同じ還元率の「自分で追加」に置き換え、検索結果が変わらないようにする。
+// Suica・PASMO は交通系IC にまとめる。三井住友カード・Olive はどちらかを選んでいたら両方の払い方を選ぶ。
+// 元の設定は *_v1 のキーに控えを残す。
+const METHODS_VERSION_KEY = "methodsVersion";
+const METHODS_VERSION = 2;
+const METHODS_NOTICE_KEY = "methodsNotice";
+const REMOVED_METHODS = {
+  "credit_1.0": { name: "その他のクレジットカード（1%）", rate: 1 },
+  "credit_0.5": { name: "その他のクレジットカード（0.5%）", rate: 0.5 },
+  visa_touch: { name: "Visaのタッチ決済", rate: 0.5 },
+  mastercard_touch: { name: "Mastercard®タッチ決済", rate: 0.5 },
+  id: { name: "iD", rate: 0.5 },
+  quicpay: { name: "QUICPay", rate: 0.5 }
+};
+const MERGED_METHODS = { suica: "ic_other", pasmo: "ic_other" };
+function migrateMethods() {
+  if (Number(localStorage.getItem(METHODS_VERSION_KEY)) >= METHODS_VERSION) return;
+  const rawSel = localStorage.getItem("myMethods");
+  let sel = null;
+  try { sel = JSON.parse(rawSel); } catch (e) { sel = null; }
+  const customs = loadCustomMethods();
+  const addCustom = (name, rate) => {
+    const found = customs.find(m => normalizeText(m.name) === normalizeText(name));
+    if (found) return found.id;
+    const c = { id: newCustomId(), name, rate };
+    customs.push(c);
+    return c.id;
+  };
+
+  // 設定を保存したことがない人は、以前の初期選択を選んでいたものとして置き換える（お知らせは出さない）
+  const isNew = !Array.isArray(sel);
+  if (isNew) sel = ["smbc_touch", "mufg_card", "jcb_w", "credit_1.0", "ic_other", "paypay"];
+
+  const rates = loadCustomRates();
+  const entriesRaw = localStorage.getItem(STORE_RATES_KEY);
+  if (!isNew) localStorage.setItem("myMethods_v1", rawSel);
+  localStorage.setItem("customRates_v1", localStorage.getItem("customRates") || "{}");
+  if (entriesRaw) localStorage.setItem(STORE_RATES_KEY + "_v1", entriesRaw);
+
+  const mapped = {}; // 古い id → 新しい id
+  const idFor = old => {
+    if (mapped[old]) return mapped[old];
+    if (REMOVED_METHODS[old]) {
+      const r = REMOVED_METHODS[old];
+      mapped[old] = addCustom(r.name, rates[old] != null ? rates[old] : r.rate);
+    } else if (MERGED_METHODS[old]) {
+      mapped[old] = MERGED_METHODS[old];
+    } else {
+      mapped[old] = old;
+    }
+    return mapped[old];
+  };
+
+  let changed = false;
+  const next = [];
+  for (const old of sel) {
+    const id = idFor(old);
+    if (id !== old) changed = true;
+    if (!next.includes(id)) next.push(id);
+  }
+  // 1枚のカードの払い方は、まとめて選ぶ
+  for (const p of PICKS) {
+    if (p.cols.length > 1 && p.cols.some(c => next.includes(c))) {
+      for (const c of p.cols) if (!next.includes(c)) next.push(c);
+    }
+  }
+  // Suica・PASMO の基本還元率は交通系IC へ（高いほう）
+  for (const [old, to] of Object.entries(MERGED_METHODS)) {
+    if (rates[old] != null) {
+      rates[to] = rates[to] != null ? Math.max(rates[to], rates[old]) : rates[old];
+      changed = true;
+    }
+  }
+  for (const old of [...Object.keys(REMOVED_METHODS), ...Object.keys(MERGED_METHODS)]) delete rates[old];
+
+  // 店舗ごとの登録も付け替える
+  let entries = [];
+  try { entries = JSON.parse(entriesRaw || "[]"); } catch (e) { entries = []; }
+  if (Array.isArray(entries)) {
+    for (const e of entries) {
+      if (!e || !e.methodId || isCustomId(e.methodId)) continue;
+      if (REMOVED_METHODS[e.methodId] || MERGED_METHODS[e.methodId]) {
+        e.methodId = idFor(e.methodId);
+        e.methodName = "";
+        changed = true;
+      }
+    }
+    if (entriesRaw) localStorage.setItem(STORE_RATES_KEY, JSON.stringify(entries));
+  }
+
+  saveCustomMethods(customs);
+  saveCustomRates(rates);
+  saveSettings(next);
+  if (changed && !isNew) localStorage.setItem(METHODS_NOTICE_KEY, "1");
+  localStorage.setItem(METHODS_VERSION_KEY, String(METHODS_VERSION));
 }
 
 // --- HTML escape ---
@@ -645,52 +783,111 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // --- rendering methods list (page2) ---
+// 上：よく使われる項目（初期選択）と自分で追加した支払方法。
+// 「詳細を表示」：くくり（クレジットカード・QRコード決済・交通系IC）と「一覧にない支払方法を追加」。くくりを押すと項目が開く。
+// 同じ項目が上とくくりの中の両方に出ることがあるが、チェックは同じ選択（draftSelection）を見ているので常にそろう。
+const openGroups = new Set();
+function pickChecked(p, selected) {
+  return p.cols.some(c => selected.includes(c));
+}
+function pickRate(p, customRates) {
+  for (const c of p.cols) if (customRates[c] != null) return customRates[c];
+  return null;
+}
+function methodRowHtml(key, name, checked, rateText, rateSet, rateLabel) {
+  // 左半分（チェック＋名前）を押すとチェックが切り替わり、右半分を押すと還元率の設定を開く
+  return `
+      <div class="method-row" data-id="${escapeHtml(key)}">
+        <label class="mr-check">
+          <input type="checkbox" value="${escapeHtml(key)}" ${checked ? "checked" : ""}>
+          <span class="name">${escapeHtml(name)}</span>
+        </label>
+        <button type="button" class="mr-rate${rateSet ? " set" : ""}" data-id="${escapeHtml(key)}"
+          aria-label="${escapeHtml(rateLabel)}">${escapeHtml(rateText)}</button>
+      </div>`;
+}
+function pickRowHtml(p, selected, customRates) {
+  const cr = pickRate(p, customRates);
+  return methodRowHtml(p.id, p.name, pickChecked(p, selected),
+    cr != null ? `${cr}%（設定中）` : "基本還元率 ›", cr != null, `${p.name}の基本還元率を設定`);
+}
+function customRowHtml(m, selected) {
+  return methodRowHtml(m.id, m.name, selected.includes(m.id), `${m.rate}% ›`, true, `${m.name}の名前と還元率を変更`)
+    .replace('class="method-row"', 'class="method-row custom"');
+}
 function renderMethodList() {
   const selected = draftSelection || loadSettings();
-  const display = showAll ? methods : methods.slice(0,DEFAULT_COUNT);
   const customRates = loadCustomRates();
-  methodList.innerHTML = display.map(m => {
-    const checked = selected.includes(m.id) ? "checked" : "";
-    const cr = customRates[m.id];
-    // 左半分（チェック＋名前）を押すとチェックが切り替わり、右半分を押すと還元率の設定を開く
-    return `
-      <div class="method-row" data-id="${m.id}">
-        <label class="mr-check">
-          <input type="checkbox" value="${m.id}" ${checked}>
-          <span class="name">${m.name}</span>
-        </label>
-        <button type="button" class="mr-rate${cr != null ? " set" : ""}" data-id="${m.id}"
-          aria-label="${m.name}の基本還元率を設定">${cr != null ? `${cr}%（設定中）` : "基本還元率 ›"}</button>
-      </div>
-    `;
-  }).join("");
+  const customs = loadCustomMethods();
+  let html = "";
+  if (localStorage.getItem(METHODS_NOTICE_KEY)) {
+    html += `<div class="method-notice">支払方法の一覧を見直しました。Visa・Mastercardのタッチ決済、iD、QUICPay などは、`
+      + `その裏にあるカード（三井住友カードなど）を選ぶと正しい還元率で比べられます。これまでの設定は「自分で追加」した支払方法として残しています。`
+      + `<button type="button" class="method-notice-close">閉じる</button></div>`;
+  }
+  html += PICKS.filter(p => TOP_PICK_IDS.includes(p.id)).map(p => pickRowHtml(p, selected, customRates)).join("");
+  html += customs.map(m => customRowHtml(m, selected)).join("");
+  if (showAll) {
+    html += `<div class="method-groups">`;
+    for (const g of PICK_GROUPS) {
+      const items = PICKS.filter(p => p.group === g.id);
+      const count = items.filter(p => pickChecked(p, selected)).length;
+      const open = openGroups.has(g.id);
+      html += `<button type="button" class="grp-head" data-group="${g.id}" aria-expanded="${open}">`
+        + `<span class="grp-name">${escapeHtml(g.name)}</span>`
+        + `<span class="grp-count">${count ? `${count}件選択中` : ""}</span>`
+        + `<span class="grp-arrow">${open ? "▾" : "▸"}</span></button>`;
+      if (open) html += `<div class="grp-body">${items.map(p => pickRowHtml(p, selected, customRates)).join("")}</div>`;
+    }
+    html += `<button type="button" class="grp-head grp-add">＋ 一覧にない支払方法を追加</button>`;
+    html += `</div>`;
+  }
+  methodList.innerHTML = html;
 }
 
-// 行の右半分 → その決済手段の還元率設定ダイアログ
 methodList.addEventListener("click", (e) => {
+  const head = e.target.closest(".grp-head");
+  if (head) {
+    if (head.classList.contains("grp-add")) { openCustomDialog(null); return; }
+    const g = head.dataset.group;
+    if (openGroups.has(g)) openGroups.delete(g); else openGroups.add(g);
+    renderMethodList();
+    return;
+  }
+  if (e.target.closest(".method-notice-close")) {
+    localStorage.removeItem(METHODS_NOTICE_KEY);
+    renderMethodList();
+    return;
+  }
+  // 行の右半分 → 還元率の設定
   const btn = e.target.closest(".mr-rate");
-  if (btn) openDialogFor(btn.dataset.id);
-});
-
-// チェックの変更は、その都度 draftSelection に反映する
-methodList.addEventListener("change", (e) => {
-  if (!e.target.matches('input[type="checkbox"]')) return;
-  if (!draftSelection) draftSelection = loadSettings();
-  const id = e.target.value;
-  if (e.target.checked) {
-    if (!draftSelection.includes(id)) draftSelection.push(id);
-  } else {
-    draftSelection = draftSelection.filter(x => x !== id);
+  if (btn) {
+    if (isCustomId(btn.dataset.id)) openCustomDialog(btn.dataset.id);
+    else openDialogFor(btn.dataset.id);
   }
 });
 
-// open dialog
-function openDialogFor(id) {
-  dialogTarget = id;
-  const m = methods.find(x=>x.id===id);
-  const customRates = loadCustomRates();
-  const current = customRates[id];
-  dialogContent.innerHTML = `<strong>${escapeHtml(m.name)} の基本還元率</strong>`
+// チェックの変更は、その都度 draftSelection に反映する（三井住友カード・Olive は払い方の列をまとめて）
+methodList.addEventListener("change", (e) => {
+  if (!e.target.matches('input[type="checkbox"]')) return;
+  if (!draftSelection) draftSelection = loadSettings();
+  const key = e.target.value;
+  const pick = PICKS.find(p => p.id === key);
+  const ids = pick ? pick.cols : [key];
+  if (e.target.checked) {
+    for (const id of ids) if (!draftSelection.includes(id)) draftSelection.push(id);
+  } else {
+    draftSelection = draftSelection.filter(x => !ids.includes(x));
+  }
+  renderMethodList(); // 上とくくりの中の同じ項目のチェックをそろえる
+});
+
+// open dialog（基本還元率。三井住友カード・Olive は払い方の列すべてに同じ値を入れる）
+function openDialogFor(pickId) {
+  dialogTarget = pickId;
+  const p = PICKS.find(x => x.id === pickId);
+  const current = pickRate(p, loadCustomRates());
+  dialogContent.innerHTML = `<strong>${escapeHtml(p.name)} の基本還元率</strong>`
     + `<div style="margin-top:8px; color:#555;">現在: ${current != null ? current + '%（設定中）' : '未設定（アプリの還元率を使用）'}</div>`
     + `<div style="margin-top:6px; font-size:12px; color:#666;">ふだんの店での還元率です。アプリの還元率のほうが高い店（特典のある店など）では、そちらを使います。</div>`;
   dialogInput.value = current != null ? String(current) : "";
@@ -698,43 +895,128 @@ function openDialogFor(id) {
   dialog.classList.remove("hidden");
   dialogInput.focus();
 }
+function setPickRate(pickId, value) {
+  const p = PICKS.find(x => x.id === pickId);
+  const customRates = loadCustomRates();
+  for (const c of p.cols) {
+    if (value == null) delete customRates[c]; else customRates[c] = value;
+  }
+  saveCustomRates(customRates);
+}
 
 // dialog controls
 dialogSave.addEventListener("click", ()=> {
   if (!dialogTarget) return;
   const v = dialogInput.value.trim();
-  const customRates = loadCustomRates();
   if (v === "") {
     // treat as reset
-    delete customRates[dialogTarget];
+    setPickRate(dialogTarget, null);
   } else {
     const n = Number(v);
     if (!isValidRate(n)) {
       alert(`0〜${MAX_CUSTOM_RATE}の数値を入力してください。例: 1.5`);
       return;
     }
-    customRates[dialogTarget] = n;
+    setPickRate(dialogTarget, n);
   }
-  saveCustomRates(customRates);
   renderMethodList();
   closeDialog();
 });
 dialogReset.addEventListener("click", ()=> {
   if (!dialogTarget) return;
-  const customRates = loadCustomRates();
-  delete customRates[dialogTarget];
-  saveCustomRates(customRates);
+  setPickRate(dialogTarget, null);
   renderMethodList();
   closeDialog();
 });
 dialogClose.addEventListener("click", closeDialog);
-overlay.addEventListener("click", closeDialog);
+overlay.addEventListener("click", () => { closeDialog(); closeCustomDialog(); });
 
 function closeDialog() {
   dialogTarget = null;
   overlay.classList.add("hidden");
   dialog.classList.add("hidden");
 }
+
+// --- 一覧にない支払方法を追加 / 変更 ---
+const customDialog = document.getElementById("customDialog");
+const customTitle = document.getElementById("customTitle");
+const customName = document.getElementById("customName");
+const customRate = document.getElementById("customRate");
+const customDelete = document.getElementById("customDelete");
+const customStatus = document.getElementById("customStatus");
+let customEditingId = null;
+customName.maxLength = MAX_CUSTOM_NAME;
+
+function openCustomDialog(id) {
+  const m = id ? findCustomMethod(id) : null;
+  customEditingId = m ? m.id : null;
+  customTitle.textContent = m ? "支払方法を変更" : "一覧にない支払方法を追加";
+  customName.value = m ? m.name : "";
+  customRate.value = m ? String(m.rate) : "";
+  customDelete.classList.toggle("hidden", !m);
+  customStatus.textContent = "";
+  overlay.classList.remove("hidden");
+  customDialog.classList.remove("hidden");
+  customName.focus();
+}
+function closeCustomDialog() {
+  customEditingId = null;
+  overlay.classList.add("hidden");
+  customDialog.classList.add("hidden");
+}
+// 選択（編集中と保存済みの両方）に id を足す・外す
+function updateSelection(fn) {
+  saveSettings(fn(loadSettings()));
+  if (draftSelection) draftSelection = fn(draftSelection);
+}
+document.getElementById("customSave").addEventListener("click", () => {
+  const name = customName.value.trim().slice(0, MAX_CUSTOM_NAME);
+  const rateText = customRate.value.trim();
+  const rate = Number(rateText);
+  const list = loadCustomMethods();
+  const dup = list.find(m => m.id !== customEditingId && normalizeText(m.name) === normalizeText(name));
+  const error = !name ? "支払方法の名前を入力してください。"
+    : resolveMethodId(name) ? "その支払方法は一覧にあります。「詳細を表示」から選んでください。"
+    : dup ? "同じ名前の支払方法がすでにあります。"
+    : (rateText === "" || !isValidRate(rate)) ? `還元率は0〜${MAX_CUSTOM_RATE}の数値で入力してください。例: 1.5`
+    : "";
+  if (error) { customStatus.textContent = error; return; }
+
+  const prev = list.find(m => m.id === customEditingId);
+  if (prev) {
+    prev.name = name;
+    prev.rate = rate;
+  } else {
+    const id = newCustomId();
+    list.push({ id, name, rate });
+    updateSelection(sel => sel.includes(id) ? sel : [...sel, id]);
+    // どんな支払方法が使われているかを知り、一覧に加えるものを決めるため、名前だけを Google Analytics で集計する
+    if (typeof gtag === "function") gtag("event", "custom_method_add", { method_name: name });
+  }
+  saveCustomMethods(list);
+  closeCustomDialog();
+  renderMethodList();
+  renderEntryList();
+});
+customDelete.addEventListener("click", () => {
+  if (!customEditingId) return;
+  const m = findCustomMethod(customEditingId);
+  saveCustomMethods(loadCustomMethods().filter(x => x.id !== customEditingId));
+  const id = customEditingId;
+  updateSelection(sel => sel.filter(x => x !== id));
+  // この支払方法で登録した店舗ごとの還元率は、名前だけの支払方法として残す
+  if (m) {
+    const entries = loadStoreRates();
+    for (const e of entries) {
+      if (e.methodId === id) { e.methodId = "other:" + normalizeText(m.name); e.methodName = m.name; }
+    }
+    saveStoreRates(entries);
+  }
+  closeCustomDialog();
+  renderMethodList();
+  renderEntryList();
+});
+document.getElementById("customClose").addEventListener("click", closeCustomDialog);
 
 // show more toggle
 showMoreBtn.addEventListener("click", ()=> {
@@ -754,9 +1036,10 @@ settingsBtn.addEventListener("click", ()=> {
 
 // save button on page2
 saveBtn.addEventListener("click", ()=> {
-  // 画面に表示されていない項目（簡略表示で隠れている7件目以降）も含めて保存する
+  // 画面に表示されていない項目（閉じているくくりの中）も含めて保存する
   const selected = draftSelection || loadSettings();
-  saveSettings(methods.map(m => m.id).filter(id => selected.includes(id)));
+  const valid = [...methods.map(m => m.id), ...loadCustomMethods().map(m => m.id)];
+  saveSettings(valid.filter(id => selected.includes(id)));
   draftSelection = null;
   page2.classList.add("hidden");
   page1.classList.remove("hidden");
@@ -955,7 +1238,9 @@ async function doSearch() {
   const entries = entriesForStore(matchedName);
   const entryOf = id => entries.find(e => e.methodId === id) || null;
   // シートにない店（自分で登録しただけの店）は、登録した支払方法だけを出す
-  const baseIds = matchedRecord.__userOnly ? [] : (my.length ? my : methods.map(m=>m.id));
+  const customs = loadCustomMethods();
+  const allIds = [...methods.map(m => m.id), ...customs.map(m => m.id)];
+  const baseIds = matchedRecord.__userOnly ? [] : (my.length ? my : allIds).filter(id => allIds.includes(id));
   const methodsToShow = [...new Set([...baseIds, ...entries.map(e => e.methodId)])];
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -963,6 +1248,11 @@ async function doSearch() {
   function effectiveRate(mId) {
     const entry = entryOf(mId);
     if (entry) return { rate: entry.rate, camp: null, entry };
+    // 自分で追加した支払方法は、どの店でも登録した還元率（キャンペーンのデータはない）
+    if (isCustomId(mId)) {
+      const cm = customs.find(m => m.id === mId);
+      return { rate: cm ? cm.rate : null, camp: null, entry: null, custom: true };
+    }
     let rate = lookupRate(matchedRecord, mId);
     // 通常の還元率が 0 / 未設定（= その店で使えない）決済手段には適用しない。
     let camp = findActiveCampaign(matchedName, mId, today);
@@ -981,7 +1271,7 @@ async function doSearch() {
     .sort((a,b)=>(b.rate||0)-(a.rate||0))
     .map(x => `${escapeHtml(x.name)}: ${x.rate != null ? x.rate + '%' : '-'}`
             + (x.camp ? ` ${campaignLabel(x.camp, today)}` : "")
-            + (x.entry ? ` <span class="user-rate">自分の設定</span>` : "")
+            + (x.entry || x.custom ? ` <span class="user-rate">自分の設定</span>` : "")
             + (x.entry && x.entry.comment ? `<div class="user-comment">${escapeHtml(x.entry.comment)}</div>` : ""));
 
   const bestHeld = Math.max(0, ...resultList.map(x => x.rate || 0));
@@ -1130,6 +1420,10 @@ function entryTitle(e) {
 }
 function methodDisplayName(methodId, entry) {
   if (entry && entry.methodName && String(methodId).startsWith("other:")) return entry.methodName;
+  if (isCustomId(methodId)) {
+    const c = findCustomMethod(methodId);
+    return c ? c.name : (entry && entry.methodName) || "自分で追加した支払方法";
+  }
   const m = methods.find(x => x.id === methodId);
   return m ? m.name : methodId;
 }
@@ -1223,9 +1517,17 @@ const entryScopeRateLabel = document.getElementById("entryScopeRateLabel");
 const entryStatus = document.getElementById("entryStatus");
 let entryEditingId = null;
 
-entryMethod.innerHTML = `<option value="">選んでください</option>`
-  + methods.map(m => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join("")
-  + `<option value="${OTHER_METHOD}">その他（名前を入力）</option>`;
+// 支払方法の選択肢（自分で追加した支払方法も入れるので、開くたびに作り直す）
+function buildEntryMethodOptions() {
+  const group = (label, list) => list.length
+    ? `<optgroup label="${escapeHtml(label)}">` + list.map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)}</option>`).join("") + `</optgroup>`
+    : "";
+  entryMethod.innerHTML = `<option value="">選んでください</option>`
+    + group("自分で追加した支払方法", loadCustomMethods())
+    + PICK_GROUPS.map(g => group(g.name, methods.filter(m => m.group === g.id))).join("")
+    + `<option value="${OTHER_METHOD}">その他（名前を入力）</option>`;
+}
+buildEntryMethodOptions();
 entryComment.maxLength = MAX_COMMENT;
 entryShareWrap.classList.toggle("hidden", !SHARE_ENABLED);
 
@@ -1262,6 +1564,7 @@ function getEntryScope() {
 // entry があれば編集、なければ新規（store を入れておける）
 function openEntryDialog(entry, store) {
   entryEditingId = entry ? entry.id : null;
+  buildEntryMethodOptions();
   const isOther = entry && String(entry.methodId).startsWith("other:");
   entryStore.value = entry ? entry.store : (store || "");
   entryMethod.value = entry ? (isOther ? OTHER_METHOD : entry.methodId) : "";
@@ -1305,7 +1608,7 @@ document.getElementById("entrySave").addEventListener("click", () => {
   if (methodId === OTHER_METHOD) {
     methodName = entryOther.value.trim();
     // 一覧にある名前を入力した場合はその決済手段として扱う
-    methodId = resolveMethodId(methodName) || (methodName ? "other:" + normalizeText(methodName) : "");
+    methodId = resolveAnyMethodId(methodName) || (methodName ? "other:" + normalizeText(methodName) : "");
     if (!methodId.startsWith("other:")) methodName = "";
   }
   const rateText = entryRate.value.trim();
@@ -1411,6 +1714,7 @@ resultDiv.addEventListener("click", (e) => {
 });
 
 // initialize: load CSV in background and render defaults
+migrateMethods(); // 支払方法の一覧を見直す前の設定を置き換える（1回だけ）
 buildSearchIndex(); // シートを読み込む前でも、自分で登録した店は検索できる
 loadData().then(()=> { console.log("Initial CSV load attempted"); flushShares(); });
 loadCampaigns();
@@ -1470,7 +1774,8 @@ async function runAppUpdate(setStatus) {
 
     // 3) localStorage 内のユーザー設定を残して不要データのみ削除
     //   例: 「userSettings」「customRates」などは残す
-    const keepKeys = ["customRates","myMethods",STORE_RATES_KEY, ...Object.values(DATA_CACHE_KEYS)];
+    const keepKeys = ["customRates","myMethods",STORE_RATES_KEY, CUSTOM_METHODS_KEY, METHODS_VERSION_KEY, METHODS_NOTICE_KEY,
+      "myMethods_v1", "customRates_v1", STORE_RATES_KEY + "_v1", ...Object.values(DATA_CACHE_KEYS)];
     Object.keys(localStorage).forEach(key => {
       if (!keepKeys.includes(key)) {
         localStorage.removeItem(key);

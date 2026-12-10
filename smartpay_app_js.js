@@ -1134,17 +1134,16 @@ function isCashOnly(record) {
   return ["○", "◯", "〇", "はい", "yes", "true", "1", "✓", "✔"].includes(v);
 }
 
-// 検索結果の上に出す注意書き（保存済みデータ表示中・あいまい一致）
+// 検索結果の注意書き。あいまい一致は店名の上、保存済みデータ表示中は店名の下に出す。
 function noticeHtml(input, isFuzzyMatch) {
-  let html = "";
-  if (offlineDataDate) {
-    const d = new Date(offlineDataDate);
-    html += `<div style="font-size:13px; color:#8a5a00; margin-bottom:6px;">最新データを取得できないため、${d.getMonth() + 1}/${d.getDate()} 時点のデータを表示しています</div>`;
-  }
-  if (isFuzzyMatch) {
-    html += `<div style="font-size:13px; color:#8a5a00; margin-bottom:6px;">「${escapeHtml(input)}」に近い店舗を表示しています</div>`;
-  }
-  return html;
+  return isFuzzyMatch
+    ? `<div style="font-size:13px; color:#8a5a00; margin-bottom:6px;">「${escapeHtml(input)}」に近い店舗を表示しています</div>`
+    : "";
+}
+function offlineNoticeHtml() {
+  if (!offlineDataDate) return "";
+  const d = new Date(offlineDataDate);
+  return `<div style="font-size:13px; color:#8a5a00; margin-top:4px;">最新データを取得できないため、${d.getMonth() + 1}/${d.getDate()} 時点のデータを表示しています</div>`;
 }
 
 // シートに書かれた、店舗×決済手段の還元率（数値がなければ null）
@@ -1206,7 +1205,7 @@ async function doSearch() {
   if (isCashOnly(matchedRecord)) {
     const name = matchedRecord["店舗名"] || matchedRecord["name"] || "該当店舗";
     resultDiv.classList.remove("hidden");
-    resultDiv.innerHTML = noticeHtml(input, isFuzzyMatch) + `<strong>${escapeHtml(name)}</strong><br><br>`
+    resultDiv.innerHTML = noticeHtml(input, isFuzzyMatch) + `<strong>${escapeHtml(name)}</strong>` + (offlineNoticeHtml() || "<br>") + `<br>`
       + `<div class="cash-only">現金のみ</div>`
       + `<div style="font-size:13px; color:#555; margin-top:6px;">この店舗ではキャッシュレス決済が使えません。</div>`;
     return;
@@ -1290,7 +1289,7 @@ async function doSearch() {
     .map(x => [x.camp.area + x.camp.methodId, x.camp])).values()];
 
   resultDiv.classList.remove("hidden");
-  resultDiv.innerHTML = noticeHtml(input, isFuzzyMatch) + `<strong>${escapeHtml(matchedName)}</strong>` + rankHtml
+  resultDiv.innerHTML = noticeHtml(input, isFuzzyMatch) + `<strong>${escapeHtml(matchedName)}</strong>` + offlineNoticeHtml() + rankHtml
     + localCampaignNoteHtml(usedLocal)
     + `<button type="button" class="small secondary entry-open" data-store="${escapeHtml(matchedName)}">このお店の還元率を登録する</button>`
     + recommendHtml;

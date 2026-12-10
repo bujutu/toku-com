@@ -46,6 +46,17 @@
     .method-row .name { flex: 1; text-align: left; word-break: break-word; line-height: 1.3; }
     .method-row .mr-rate { flex: 0 0 42%; width: auto; margin: 0; border-radius: 0; border-left: 1px solid #d6dde8; background: transparent; color: #666; font-size: 13px; padding: 8px; text-align: right; }
     .method-row .mr-rate.set { color: red; font-weight: bold; }
+    .method-row.custom { background: #fff8ec; }
+    /* 「詳細を表示」：支払方法のくくり。押すと中の項目が開く */
+    .method-groups { margin-top: 12px; border-top: 1px solid #e3e3e3; padding-top: 6px; }
+    .grp-head { display: flex; align-items: center; gap: 8px; background: white; color: #111; border: 1px solid #d6dde8; border-radius: 6px; margin: 6px 0; padding: 12px; text-align: left; font-weight: bold; }
+    .grp-head .grp-name { flex: 1; }
+    .grp-head .grp-count { font-size: 12px; font-weight: normal; color: #1366d6; }
+    .grp-head .grp-arrow { color: #666; }
+    .grp-head.grp-add { color: #1366d6; border-style: dashed; border-color: #1366d6; }
+    .grp-body { margin: 0 0 8px 10px; }
+    .method-notice { background: #fff3dc; color: #5a4300; border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; font-size: 13px; line-height: 1.5; }
+    .method-notice-close { width: auto; display: block; margin: 6px 0 0 auto; padding: 4px 12px; font-size: 12px; background: white; color: #5a4300; border: 1px solid #e0c58a; }
 
     .cash-only { display: inline-block; background: #eee; color: #333; font-weight: bold; padding: 4px 12px; border-radius: 6px; }
     .campaign { display: inline-block; background: #fff3cd; color: #8a5a00; font-size: 12px; padding: 1px 6px; border-radius: 4px; margin-left: 4px; }
@@ -79,7 +90,14 @@
     .rec-pr { font-size: 10px; border: 1px solid currentColor; border-radius: 3px; padding: 0 3px; margin-left: 6px; vertical-align: middle; }
     .rec-note { font-size: 11px; color: #777; }
     .user-rate { display: inline-block; background: #e6f0fc; color: #1366d6; font-size: 12px; padding: 1px 6px; border-radius: 4px; margin-left: 4px; }
-    .user-comment { font-size: 12px; color: #555; margin: 0 0 4px 1em; }
+    .user-comment { font-size: 12px; color: #555; margin: 2px 0 0; }
+    /* 検索結果のランキング：左 = 名前とラベル（折り返す）、右 = 還元率（右端にそろえる） */
+    .rank-list { margin-top: 8px; }
+    .rank-row { display: flex; align-items: baseline; gap: 12px; padding: 6px; border-bottom: 1px solid #f0f0f0; }
+    .rank-row:last-child { border-bottom: none; }
+    .rank-row.top { background: #fff4d6; } /* 1位：金色寄りの淡い黄色 */
+    .rank-name { flex: 1; min-width: 0; word-break: break-word; line-height: 1.4; }
+    .rank-rate { flex-shrink: 0; font-weight: bold; white-space: nowrap; text-align: right; }
     .entry-open { margin-top: 14px; }
     .hint { font-size: 13px; color: #555; margin: -4px 0 8px; }
     .entry-list { margin-bottom: 4px; }
@@ -164,7 +182,7 @@
   <div id="page2" class="container hidden">
     <section class="set-card set-own">
       <h3>持っている決済手段</h3>
-      <p class="hint">チェックを入れた決済手段で還元率を比べます。行の右側を押すと、その決済手段の基本還元率を設定できます。</p>
+      <p class="hint">チェックを入れた決済手段で還元率を比べます。行の右側を押すと、その決済手段の基本還元率を設定できます。「詳細を表示」から、ほかのカードやQRコード決済を選んだり、一覧にない支払方法を追加したりできます。</p>
       <div id="methodList" class="method-list" aria-label="決済手段一覧"></div>
       <div style="display:flex; gap:8px; margin-top:8px;">
         <button id="showMoreBtn">詳細を表示</button>
@@ -174,7 +192,7 @@
 
     <section class="set-card set-rates">
       <h3>店舗ごとの還元率<span class="optional">任意</span></h3>
-      <p class="hint">登録しなくても、トクコムのデータに基づいて還元率を比較できます。「この店ではこの支払方法が◯%」と設定したい場合に登録してください。条件しだいで還元率が上がる場合（例: 7%が自分の条件では20%）は、同じ還元率の全ての店にまとめて設定できます。検索結果では、ここで登録した還元率が優先されます。</p>
+      <p class="hint">登録しなくても、トクコムのデータに基づいて還元率を比較できます。「このお店ではこの支払方法が◯%」と設定したい場合に登録してください。条件しだいで還元率が上がる場合（例: 7%が自分の条件では20%）は、同じ還元率の全てのお店にまとめて設定できます。検索結果では、ここで登録した還元率が優先されます。</p>
       <div id="entryList" class="entry-list" aria-label="自分で登録した還元率"></div>
       <div style="display:flex; gap:8px; margin-top:8px;">
         <button id="entryEditBtn">編集</button>
@@ -221,7 +239,7 @@
     </label>
     <div id="entryScopeWrap" class="scope hidden">
       <div id="entryCurrent" class="scope-current"></div>
-      <label class="share-row"><input type="radio" name="entryScope" value="store" checked><span>この店だけ</span></label>
+      <label class="share-row"><input type="radio" name="entryScope" value="store" checked><span>このお店だけ</span></label>
       <label class="share-row"><input type="radio" name="entryScope" value="rate"><span id="entryScopeRateLabel"></span></label>
     </div>
     <label class="field">コメント（任意）
@@ -236,6 +254,24 @@
       <button id="entrySave">保存</button>
       <button id="entryDelete" class="secondary">削除</button>
       <button id="entryClose" class="secondary">閉じる</button>
+    </div>
+  </div>
+
+  <!-- 一覧にない支払方法を追加 -->
+  <div id="customDialog" class="dialog hidden" role="dialog" aria-modal="true" aria-labelledby="customTitle">
+    <strong id="customTitle">一覧にない支払方法を追加</strong>
+    <label class="field">支払方法の名前
+      <input id="customName" placeholder="例: dカード、nanaco" autocomplete="off">
+    </label>
+    <label class="field">基本還元率（%）
+      <input id="customRate" type="number" min="0" max="100" step="0.1" inputmode="decimal" placeholder="例: 1">
+    </label>
+    <div class="share-note" style="margin-left:0;">どのお店でもこの還元率で比べます。特定のお店で違う場合は「店舗ごとの還元率」で登録してください。追加した支払方法は、一覧に追加する項目を検討するために匿名で集計します。</div>
+    <div id="customStatus" class="entry-status" role="alert"></div>
+    <div style="display:flex; gap:8px; margin-top:8px;">
+      <button id="customSave">保存</button>
+      <button id="customDelete" class="secondary">削除</button>
+      <button id="customClose" class="secondary">閉じる</button>
     </div>
   </div>
 

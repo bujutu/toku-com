@@ -888,8 +888,8 @@ function openDialogFor(pickId) {
   const p = PICKS.find(x => x.id === pickId);
   const current = pickRate(p, loadCustomRates());
   dialogContent.innerHTML = `<strong>${escapeHtml(p.name)} の基本還元率</strong>`
-    + `<div style="margin-top:8px; color:#555;">現在: ${current != null ? current + '%（設定中）' : '未設定（アプリの還元率を使用）'}</div>`
-    + `<div style="margin-top:6px; font-size:12px; color:#666;">ふだんの店での還元率です。アプリの還元率のほうが高い店（特典のある店など）では、そちらを使います。</div>`;
+    + `<div style="margin-top:8px; color:#555;">現在: ${current != null ? current + '%（設定中）' : '未設定（トクコムのデータを使用）'}</div>`
+    + `<div style="margin-top:6px; font-size:12px; color:#666;">通常の還元率です。アプリの還元率の方が高いお店（特典のあるお店など）では、そちらを使います。</div>`;
   dialogInput.value = current != null ? String(current) : "";
   overlay.classList.remove("hidden");
   dialog.classList.remove("hidden");
@@ -1343,7 +1343,7 @@ function buildRecommendHtml(my, bestHeld, rateOf, today) {
   }).join("");
 
   return `<div class="recommend">`
-    + `<div class="rec-title">持っていないカードなら、この店でもっとお得</div>`
+    + `<div class="rec-title">持っていないカードなら、このお店でもっとお得</div>`
     + rows
     + (hasAd ? `<div class="rec-note">※「このカードを作る」は広告（アフィリエイト）リンクです。還元率は掲載時点の情報で、条件により変わります。</div>` : "")
     + `</div>`;
@@ -1423,7 +1423,7 @@ function countStoresWithRate(methodId, rate) {
   return storeData.filter(r => !isCashOnly(r) && sheetRate(r, methodId) === rate).length;
 }
 function entryTitle(e) {
-  return isRateRule(e) ? `${methodDisplayName(e.methodId, e)} が ${e.baseRate}% の店すべて` : e.store;
+  return isRateRule(e) ? `${methodDisplayName(e.methodId, e)} が ${e.baseRate}% のお店すべて` : e.store;
 }
 function methodDisplayName(methodId, entry) {
   if (entry && entry.methodName && String(methodId).startsWith("other:")) return entry.methodName;
@@ -1445,7 +1445,7 @@ function sharePayload(entry) {
   const current = record && !String(entry.methodId).startsWith("other:") ? sheetRate(record, entry.methodId) : null;
   return {
     // 「◯%の店すべて」は店名を入れず、適用範囲だけを書く
-    store: isRateRule(entry) ? `${methodDisplayName(entry.methodId, entry)}が${entry.baseRate}%の店すべてに適用` : entry.store,
+    store: isRateRule(entry) ? `${methodDisplayName(entry.methodId, entry)}が${entry.baseRate}%のお店すべてに適用` : entry.store,
     method: methodDisplayName(entry.methodId, entry),
     rate: String(entry.rate),
     comment: entry.comment || "",
@@ -1557,7 +1557,7 @@ function updateEntryScope(keepChoice) {
   const name = methodDisplayName(methodId);
   const count = countStoresWithRate(methodId, entryBaseRate);
   entryCurrent.textContent = `アプリの表示: ${name} ${entryBaseRate}%`;
-  entryScopeRateLabel.textContent = `${name} が ${entryBaseRate}% の店すべて（${count}店）`;
+  entryScopeRateLabel.textContent = `${name} が ${entryBaseRate}% のお店すべて（${count}店）`;
   if (!keepChoice) setEntryScope("store");
 }
 function setEntryScope(v) {
@@ -1592,7 +1592,7 @@ function openEntryDialog(entry, store) {
     entryScopeWrap.classList.remove("hidden");
     const name = methodDisplayName(entry.methodId);
     entryCurrent.textContent = `登録時のアプリの表示: ${name} ${entry.baseRate}%`;
-    entryScopeRateLabel.textContent = `${name} が ${entry.baseRate}% の店すべて（${countStoresWithRate(entry.methodId, entry.baseRate)}店）`;
+    entryScopeRateLabel.textContent = `${name} が ${entry.baseRate}% のお店すべて（${countStoresWithRate(entry.methodId, entry.baseRate)}店）`;
     setEntryScope("rate");
   }
   overlay.classList.remove("hidden");

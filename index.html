@@ -192,7 +192,7 @@
 
     <section class="set-card set-rates">
       <h3>店舗ごとの還元率<span class="optional">任意</span></h3>
-      <p class="hint">登録しなくても、トクコムのデータに基づいて還元率を比較できます。「この店ではこの支払方法が◯%」と設定したい場合に登録してください。条件しだいで還元率が上がる場合（例: 7%が自分の条件では20%）は、同じ還元率の全ての店にまとめて設定できます。検索結果では、ここで登録した還元率が優先されます。</p>
+      <p class="hint">登録しなくても、トクコムのデータに基づいて還元率を比較できます。「このお店ではこの支払方法が◯%」と設定したい場合に登録してください。条件しだいで還元率が上がる場合（例: 7%が自分の条件では20%）は、同じ還元率の全てのお店にまとめて設定できます。検索結果では、ここで登録した還元率が優先されます。</p>
       <div id="entryList" class="entry-list" aria-label="自分で登録した還元率"></div>
       <div style="display:flex; gap:8px; margin-top:8px;">
         <button id="entryEditBtn">編集</button>
@@ -239,7 +239,7 @@
     </label>
     <div id="entryScopeWrap" class="scope hidden">
       <div id="entryCurrent" class="scope-current"></div>
-      <label class="share-row"><input type="radio" name="entryScope" value="store" checked><span>この店だけ</span></label>
+      <label class="share-row"><input type="radio" name="entryScope" value="store" checked><span>このお店だけ</span></label>
       <label class="share-row"><input type="radio" name="entryScope" value="rate"><span id="entryScopeRateLabel"></span></label>
     </div>
     <label class="field">コメント（任意）
@@ -266,7 +266,7 @@
     <label class="field">基本還元率（%）
       <input id="customRate" type="number" min="0" max="100" step="0.1" inputmode="decimal" placeholder="例: 1">
     </label>
-    <div class="share-note" style="margin-left:0;">どの店でもこの還元率で比べます。特定の店で違う場合は「店舗ごとの還元率」で登録してください。追加した支払方法の名前は、一覧に加えるものを決めるために匿名で集計します。</div>
+    <div class="share-note" style="margin-left:0;">どのお店でもこの還元率で比べます。特定のお店で違う場合は「店舗ごとの還元率」で登録してください。追加した支払方法は、一覧に追加する項目を検討するために匿名で集計します。</div>
     <div id="customStatus" class="entry-status" role="alert"></div>
     <div style="display:flex; gap:8px; margin-top:8px;">
       <button id="customSave">保存</button>

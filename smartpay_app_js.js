@@ -1168,19 +1168,10 @@ function offlineNoticeHtml() {
   return `<div style="font-size:13px; color:#8a5a00; margin-top:4px;">最新データを取得できないため、${d.getMonth() + 1}/${d.getDate()} 時点のデータを表示しています</div>`;
 }
 
-// シートに書かれた、店舗×決済手段の還元率（数値がなければ null）
-// 「基本」と書かれたセルは、その決済手段の基本還元率（シートの「基本還元率」行の値）として読む。
-// 空欄はその店で使えない。
-const BASE_RATE_ROW = "基本還元率";
-const BASE_RATE_MARK = "基本";
+// シートに書かれた、店舗×決済手段の還元率（数値がなければ null）。空欄はそのお店で使えない。
 function cellRate(record, key) {
   const v = record[key];
   if (!v) return null;
-  if (normalizeText(v) === BASE_RATE_MARK) {
-    if (normalizeText(record["店舗名"]) === BASE_RATE_ROW) return null; // 基本還元率の行そのものには「基本」と書かない
-    const base = storeData.find(r => normalizeText(r["店舗名"]) === BASE_RATE_ROW);
-    return base ? cellRate(base, key) : null;
-  }
   return /[\d.]+/.test(v) ? parseFloat(v) : null;
 }
 function sheetRate(record, methodId) {

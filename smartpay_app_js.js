@@ -1272,7 +1272,8 @@ async function doSearch() {
   const displayList = resultList
     .filter(x => x.rate != null)
     .sort((a,b)=>b.rate-a.rate)
-    .map(x => `<div class="rank-row"><div class="rank-name">${escapeHtml(x.name)}`
+    // 1位（同率なら全部）を少しだけ強調する。0% しかないときは強調しない。
+    .map((x, i, arr) => `<div class="rank-row${x.rate > 0 && x.rate === arr[0].rate ? " top" : ""}"><div class="rank-name">${escapeHtml(x.name)}`
             + (x.camp ? ` ${campaignLabel(x.camp, today)}` : "")
             + (x.entry || x.custom ? ` <span class="user-rate">設定中</span>` : "")
             + (x.entry && x.entry.comment ? `<div class="user-comment">${escapeHtml(x.entry.comment)}</div>` : "")

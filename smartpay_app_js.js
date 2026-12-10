@@ -41,7 +41,7 @@ const methods = [
   { id: "aeon_pay", name: "AEON Pay", group: "qr" },
 
   // 交通系IC
-  { id: "ic_other", name: "交通系IC（Suica・PASMOなど）", group: "ic" }
+  { id: "ic_other", name: "交通系IC", group: "ic" }
 ];
 
 // 設定画面で選ぶ項目。1枚のカードで払い方によって還元率が違うもの（三井住友カード・Olive）は、
@@ -1267,12 +1267,19 @@ async function doSearch() {
   for (const mId of methodsToShow) {
     resultList.push({ name: methodDisplayName(mId, entryOf(mId)), ...effectiveRate(mId) });
   }
+  // 使えない（値がない）決済手段は出さない。0% は 0% と出す。
+  // 名前とラベルは左の列で折り返し、還元率は右の列にそろえる。
   const displayList = resultList
-    .sort((a,b)=>(b.rate||0)-(a.rate||0))
-    .map(x => `${escapeHtml(x.name)}: ${x.rate != null ? x.rate + '%' : '-'}`
+    .filter(x => x.rate != null)
+    .sort((a,b)=>b.rate-a.rate)
+    .map(x => `<div class="rank-row"><div class="rank-name">${escapeHtml(x.name)}`
             + (x.camp ? ` ${campaignLabel(x.camp, today)}` : "")
-            + (x.entry || x.custom ? ` <span class="user-rate">自分の設定</span>` : "")
-            + (x.entry && x.entry.comment ? `<div class="user-comment">${escapeHtml(x.entry.comment)}</div>` : ""));
+            + (x.entry || x.custom ? ` <span class="user-rate">設定中</span>` : "")
+            + (x.entry && x.entry.comment ? `<div class="user-comment">${escapeHtml(x.entry.comment)}</div>` : "")
+            + `</div><div class="rank-rate">${x.rate}%</div></div>`);
+  const rankHtml = displayList.length
+    ? `<div class="rank-list">${displayList.join("")}</div>`
+    : `<div style="font-size:13px; color:#555;">選んでいる決済手段は、この店では使えません。</div>`;
 
   const bestHeld = Math.max(0, ...resultList.map(x => x.rate || 0));
   const recommendHtml = buildRecommendHtml(methodsToShow, bestHeld, effectiveRate, today);
@@ -1282,7 +1289,7 @@ async function doSearch() {
     .map(x => [x.camp.area + x.camp.methodId, x.camp])).values()];
 
   resultDiv.classList.remove("hidden");
-  resultDiv.innerHTML = noticeHtml(input, isFuzzyMatch) + `<strong>${escapeHtml(matchedName)}</strong><br><br>` + displayList.join("<br>")
+  resultDiv.innerHTML = noticeHtml(input, isFuzzyMatch) + `<strong>${escapeHtml(matchedName)}</strong>` + rankHtml
     + localCampaignNoteHtml(usedLocal)
     + `<button type="button" class="small secondary entry-open" data-store="${escapeHtml(matchedName)}">このお店の還元率を登録する</button>`
     + recommendHtml;

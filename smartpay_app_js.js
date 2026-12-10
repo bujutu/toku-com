@@ -1279,7 +1279,7 @@ async function doSearch() {
             + `</div><div class="rank-rate">${x.rate}%</div></div>`);
   const rankHtml = displayList.length
     ? `<div class="rank-list">${displayList.join("")}</div>`
-    : `<div style="font-size:13px; color:#555;">選んでいる決済手段は、この店では使えません。</div>`;
+    : `<div style="font-size:13px; color:#555;">このお店では使用可能な決済手段が登録されていません</div>`;
 
   const bestHeld = Math.max(0, ...resultList.map(x => x.rate || 0));
   const recommendHtml = buildRecommendHtml(methodsToShow, bestHeld, effectiveRate, today);

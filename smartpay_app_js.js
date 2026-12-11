@@ -22,17 +22,27 @@ const methods = [
   { id: "smbc_touch", name: "三井住友カード（スマホタッチ）", group: "credit" },
   { id: "smbc_card", name: "三井住友カード（スマホタッチ以外）", group: "credit" },
   { id: "aeon_card", name: "イオンカード", group: "credit" },
+  { id: "d_card", name: "dカード", group: "credit" },
+  { id: "paypay_card", name: "PayPayカード", group: "credit" },
   { id: "olive_touch", name: "Olive（スマホタッチ）", group: "credit" },
   { id: "olive_card", name: "Olive（スマホタッチ以外）", group: "credit" },
   { id: "epos_card", name: "エポスカード", group: "credit" },
   { id: "jcb_w", name: "JCBカード W", group: "credit" },
+  { id: "jcb_s", name: "JCBカード S", group: "credit" },
   { id: "mufg_card", name: "三菱UFJカード", group: "credit" },
+  { id: "au_pay_card", name: "au PAYカード", group: "credit" },
+  { id: "amazon_touch", name: "Amazon Mastercard（スマホタッチ）", group: "credit" },
+  { id: "amazon_card", name: "Amazon Mastercard（スマホタッチ以外）", group: "credit" },
+  { id: "saison_card", name: "セゾンカード", group: "credit" },
+  { id: "seven_card", name: "セブンカード・プラス", group: "credit" },
+  { id: "view_card", name: "ビューカード", group: "credit" },
   { id: "recruit_card", name: "リクルートカード", group: "credit" },
+  { id: "orico_card", name: "オリコカード THE POINT", group: "credit" },
+  { id: "life_card", name: "ライフカード", group: "credit" },
   { id: "famima_card", name: "ファミマカード", group: "credit" },
   { id: "ana_card", name: "ANAカード", group: "credit" },
   { id: "jal_card", name: "JALカード", group: "credit" },
   { id: "amex", name: "アメックス（アメリカン・エキスプレス発行）", group: "credit" },
-
   // QRコード決済
   { id: "paypay", name: "PayPay", group: "qr" },
   { id: "rakuten_pay", name: "楽天ペイ", group: "qr" },
@@ -49,9 +59,10 @@ const methods = [
 const PICKS = (() => {
   const combined = {
     smbc_touch: { id: "smbc", name: "三井住友カード", cols: ["smbc_touch", "smbc_card"] },
-    olive_touch: { id: "olive", name: "Olive", cols: ["olive_touch", "olive_card"] }
+    olive_touch: { id: "olive", name: "Olive", cols: ["olive_touch", "olive_card"] },
+    amazon_touch: { id: "amazon", name: "Amazon Mastercard", cols: ["amazon_touch", "amazon_card"] }
   };
-  const skip = new Set(["smbc_card", "olive_card"]);
+  const skip = new Set(["smbc_card", "olive_card", "amazon_card"]);
   return methods.filter(m => !skip.has(m.id))
     .map(m => combined[m.id] ? { ...combined[m.id], group: m.group } : { id: m.id, name: m.name, group: m.group, cols: [m.id] });
 })();
@@ -82,6 +93,17 @@ const columnMap = {
   aeon_card: ["イオンカード", "イオンカードセレクト", "aeon_card"],
   ana_card: ["ANAカード", "ana_card"],
   jal_card: ["JALカード", "jal_card"],
+  d_card: ["dカード", "d_card"],
+  paypay_card: ["PayPayカード", "paypay_card"],
+  jcb_s: ["JCBカード S", "jcb_s"],
+  au_pay_card: ["au PAYカード", "au PAY カード", "au_pay_card"],
+  amazon_touch: ["Amazon Mastercard（スマホタッチ）", "amazon_touch"],
+  amazon_card: ["Amazon Mastercard（スマホタッチ以外）", "amazon_card"],
+  saison_card: ["セゾンカード", "saison_card"],
+  seven_card: ["セブンカード・プラス", "セブンカード", "seven_card"],
+  view_card: ["ビューカード", "view_card"],
+  orico_card: ["オリコカード THE POINT", "オリコカード", "orico_card"],
+  life_card: ["ライフカード", "life_card"],
   // QR
   paypay: ["PayPay", "paypay"],
   d_barai: ["d払い", "d_barai"],
@@ -1146,23 +1168,32 @@ function offlineNoticeHtml() {
   return `<div style="font-size:13px; color:#8a5a00; margin-top:4px;">最新データを取得できないため、${d.getMonth() + 1}/${d.getDate()} 時点のデータを表示しています</div>`;
 }
 
-// シートに書かれた、店舗×決済手段の還元率（数値がなければ null）
+// シートに書かれた、店舗×決済手段の還元率（数値がなければ null）。空欄はそのお店で使えない。
+function cellRate(record, key) {
+  const v = record[key];
+  if (!v) return null;
+  return /[\d.]+/.test(v) ? parseFloat(v) : null;
+}
 function sheetRate(record, methodId) {
   const names = columnMap[methodId] || [];
+  let hasColumn = false;
   for (const nm of names) {
     for (const key of Object.keys(record)) {
       if (normalizeText(key) === normalizeText(nm)) {
-        const v = record[key];
-        if (v && v.match(/[\d.]+/)) return parseFloat(v);
+        hasColumn = true;
+        const r = cellRate(record, key);
+        if (r != null) return r;
       }
     }
   }
-  // try to find key that includes method name
+  // 列名が完全には一致しないときだけ、名前を含む列を探す。
+  // （列があって空欄なら「使えない」。「PayPay」の空欄を「PayPayカード」の値で埋めないように）
+  if (hasColumn) return null;
   for (const key of Object.keys(record)) {
     for (const nm of names) {
       if (normalizeText(key).includes(normalizeText(nm))) {
-        const v = record[key];
-        if (v && v.match(/[\d.]+/)) return parseFloat(v);
+        const r = cellRate(record, key);
+        if (r != null) return r;
       }
     }
   }

@@ -11,6 +11,9 @@
     gtag('config', 'G-VXVWSQGHXH');
   </script>
   <meta charset="UTF-8" />
+  <!-- 還元率データ（データ API）を、JS の読み込みを待たずに取りに行く。smartpay_app_js.js の DATA_API_URL と同じ URL にすること -->
+  <link rel="preconnect" href="https://tokucom-data.tokucom.workers.dev" crossorigin />
+  <link rel="preload" href="https://tokucom-data.tokucom.workers.dev/data" as="fetch" crossorigin />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
@@ -163,7 +166,7 @@
 </head>
 <body>
   <header><a href="/">お得コンパス</a></header>
-  <script src="/menu.js"></script>
+  <script src="/menu.js" defer></script>
 
   <!-- Page 1 -->
   <div id="page1" class="container">

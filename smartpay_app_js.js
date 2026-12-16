@@ -10,7 +10,7 @@
 */
 
 // 還元率データ API（worker/ の Cloudflare Worker）。店舗の還元率とキャンペーンの CSV を1回でまとめて返す。
-const DATA_API_URL = "https://tokucom-data.tokucom.workers.dev/data";
+const DATA_API_URL = "https://tokucom-data.tokucom.workers.dev/data"; // 変えるときは index.html の preload も合わせる
 
 let storeData = []; // array of objects from CSV
 let campaignData = null; // null = 未読込 / array = 読込済み
@@ -402,6 +402,14 @@ async function fetchCsv(part, cacheKey, requiredHeader) {
   }
 }
 
+// 端末に保存してある前回のデータ（なければ null）
+function savedCsvText(cacheKey) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(cacheKey) || "null");
+    return saved && typeof saved.text === "string" ? saved.text : null;
+  } catch (e) { return null; }
+}
+
 function csvToObjects(text) {
   const rows = parseCSV(text);
   const headers = rows.shift().map(h => h.trim());
@@ -412,11 +420,32 @@ function csvToObjects(text) {
   });
 }
 
+function storesFromCsv(text) {
+  // 店舗名のない行（区切り行など）は除外
+  return csvToObjects(text).filter(o => (o["店舗名"] || o["name"] || "") !== "");
+}
+
+// 起動直後に、前回保存したデータですぐ検索できるようにする。
+// 最新データの取得（loadData / loadCampaigns）は並行して進め、届いたら差し替える。
+// 最新が届くまでのわずかな間なので、「最新データを取得できない」旨の表示は出さない。
+function useSavedDataFirst() {
+  try {
+    const stores = savedCsvText(DATA_CACHE_KEYS.stores);
+    if (stores && storeData.length === 0) {
+      storeData = storesFromCsv(stores);
+      buildSearchIndex();
+    }
+    const campaigns = savedCsvText(DATA_CACHE_KEYS.campaigns);
+    if (campaigns && campaignData === null) campaignData = csvToObjects(campaigns);
+  } catch (e) {
+    console.warn("saved data could not be used:", e);
+  }
+}
+
 async function loadData() {
   try {
     const { text, savedAt } = await fetchCsv("stores", DATA_CACHE_KEYS.stores, "店舗名");
-    // 店舗名のない行（区切り行など）は除外
-    storeData = csvToObjects(text).filter(o => (o["店舗名"] || o["name"] || "") !== "");
+    storeData = storesFromCsv(text);
     offlineDataDate = savedAt;
     if (!savedAt) lastFreshAt = Date.now();
     buildSearchIndex();
@@ -1754,6 +1783,7 @@ resultDiv.addEventListener("click", (e) => {
 // initialize: load CSV in background and render defaults
 migrateMethods(); // 支払方法の一覧を見直す前の設定を置き換える（1回だけ）
 buildSearchIndex(); // シートを読み込む前でも、自分で登録した店は検索できる
+useSavedDataFirst(); // 前回のデータがあれば、通信を待たずに検索できる
 loadData().then(()=> { console.log("Initial CSV load attempted"); flushShares(); });
 loadCampaigns();
 renderMethodList();

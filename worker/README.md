@@ -8,10 +8,11 @@
 - シークレット `STORES_CSV_URL` / `CAMPAIGNS_CSV_URL`：各シートの CSV の URL（ダッシュボード「設定 > 変数とシークレット」）
 - `ALLOWED_ORIGINS`：`wrangler.toml` の `[vars]`
 - `RATE_LIMITER`：`wrangler.toml` の `[[ratelimits]]`
-- `DATA_KV`：`wrangler.toml` の `[[kv_namespaces]]`（id なし = 初回デプロイで自動作成。未設定でもメモリだけで動く）
+- `DATA_KV`：`wrangler.toml` の `[[kv_namespaces]]`（KV「tokucom-data-cache」をダッシュボードで紐付け済み。未設定でもメモリだけで動く）
 
 ## デプロイ
-Cloudflare の Workers Builds でこのリポジトリにつないでいる（ルートディレクトリ `worker`）。`main` にマージすると自動でデプロイされる。
+GitHub とは自動連携していない。`main` にマージしても本番には反映されないので、マージ後に Cloudflare のダッシュボードで `tokucom-data` →「コードを編集」→ `src/index.js` の中身を貼り付けて「デプロイ」する。
+`DATA_KV` とシークレットはダッシュボードで設定してある。ダッシュボードからのデプロイでは `wrangler.toml` は使われないので、`ALLOWED_ORIGINS` や `RATE_LIMITER` もダッシュボード側の設定が有効になる。
 
 ## ローカル確認
 ```

@@ -1461,6 +1461,32 @@ function loadStoreRates() {
 function saveStoreRates(list) {
   localStorage.setItem(STORE_RATES_KEY, JSON.stringify(list));
 }
+// シートの店舗名を変えたときは、ここに「旧店名: 新店名」を書く。
+// 自分で登録した還元率（店ごとの登録）は店名で結び付いているので、旧店名のままだと新しい店名の店に反映されない。
+// 起動時に旧店名の登録を新店名へ書き換える（同じ店・同じ支払方法の登録が新店名で既にあれば、そちらを残す）。
+const STORE_RENAMES = {
+  "スギ薬局(スギ)": "スギ薬局" // 2026-12-16
+};
+function renameStoresInEntries() {
+  let list;
+  try { list = JSON.parse(localStorage.getItem(STORE_RATES_KEY) || "[]"); } catch (e) { return; }
+  if (!Array.isArray(list)) return;
+  const renames = new Map(Object.entries(STORE_RENAMES).map(([from, to]) => [normalizeName(from), to]));
+  const key = e => normalizeName(e.store) + "\n" + e.methodId;
+  const existing = new Set(list.filter(e => e && typeof e.store === "string" && !isRateRule(e)).map(key));
+  let changed = false;
+  const out = [];
+  for (const e of list) {
+    const to = e && typeof e.store === "string" && !isRateRule(e) ? renames.get(normalizeName(e.store)) : null;
+    if (!to) { out.push(e); continue; }
+    changed = true;
+    const renamed = { ...e, store: to };
+    if (existing.has(key(renamed))) continue; // 新店名での登録を優先する
+    existing.add(key(renamed));
+    out.push(renamed);
+  }
+  if (changed) saveStoreRates(out);
+}
 function isRateRule(e) {
   return e.scope === "rate" && isValidRate(e.baseRate) && e.baseRate > 0;
 }
@@ -1782,6 +1808,7 @@ resultDiv.addEventListener("click", (e) => {
 
 // initialize: load CSV in background and render defaults
 migrateMethods(); // 支払方法の一覧を見直す前の設定を置き換える（1回だけ）
+renameStoresInEntries(); // シートで店舗名を変えた店の登録を新しい店名に合わせる
 buildSearchIndex(); // シートを読み込む前でも、自分で登録した店は検索できる
 useSavedDataFirst(); // 前回のデータがあれば、通信を待たずに検索できる
 loadData().then(()=> { console.log("Initial CSV load attempted"); flushShares(); });

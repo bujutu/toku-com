@@ -15,3 +15,9 @@ namespace_id = "1001"
   [ratelimits.simple]
   limit = 30
   period = 60
+
+# 取得したデータの保存場所（KV）。メモリは Worker が使われないと消えるので、こちらにも置いておく。
+# id を書いていないので、初回デプロイ時に Wrangler が KV を自動で作って紐付ける（Wrangler 4.45 以降）。
+# 自動で作れなかったときは、ダッシュボードで KV を作り、ここに id = "<KVのID>" を足す。
+[[kv_namespaces]]
+binding = "DATA_KV"

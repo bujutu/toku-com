@@ -17,7 +17,7 @@ namespace_id = "1001"
   period = 60
 
 # 取得したデータの保存場所（KV）。メモリは Worker が使われないと消えるので、こちらにも置いておく。
-# id を書いていないので、初回デプロイ時に Wrangler が KV を自動で作って紐付ける（Wrangler 4.45 以降）。
-# 自動で作れなかったときは、ダッシュボードで KV を作り、ここに id = "<KVのID>" を足す。
+# KV「tokucom-data-cache」をダッシュボードで作成し、変数名 DATA_KV で紐付けてある（2026-12-16）。
+# wrangler でデプロイする場合は、下に id = "<KVのID>" を足すこと。
 [[kv_namespaces]]
 binding = "DATA_KV"

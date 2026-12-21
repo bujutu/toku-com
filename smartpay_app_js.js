@@ -1870,7 +1870,7 @@ async function runAppUpdate(setStatus) {
     // 3) localStorage 内のユーザー設定を残して不要データのみ削除
     //   例: 「userSettings」「customRates」などは残す
     const keepKeys = ["customRates","myMethods",STORE_RATES_KEY, CUSTOM_METHODS_KEY, METHODS_VERSION_KEY, METHODS_NOTICE_KEY,
-      "myMethods_v1", "customRates_v1", STORE_RATES_KEY + "_v1", ...Object.values(DATA_CACHE_KEYS)];
+      "myMethods_v1", "customRates_v1", STORE_RATES_KEY + "_v1", TRANSFER_BACKUP_KEY, ...Object.values(DATA_CACHE_KEYS)];
     Object.keys(localStorage).forEach(key => {
       if (!keepKeys.includes(key)) {
         localStorage.removeItem(key);
@@ -1897,6 +1897,311 @@ document.getElementById("clearCacheBtn").addEventListener("click", () => {
   const status = document.getElementById("clearStatus");
   runAppUpdate(msg => { status.textContent = msg; });
 });
+
+// --- 設定の引き継ぎ（機種変更など） ---
+// 設定は端末の localStorage にだけあるので、まとめて1つの「引き継ぎコード」にして別の端末へ移す。
+// 送り方は コピー・共有 / QRコード（https://tokucom.jp/#transfer=<コード> を読み取って開く）/ ファイル保存。
+// サーバーには何も送らない（#以降はサーバーにも送られない。index.html の先頭で URL から外す）。
+// コード = "TC1" + deflate-raw で圧縮した JSON の base64url（圧縮できないブラウザでは "TC0" + 非圧縮）。
+// JSON = { v: 1, t: 書き出した時刻, d: { localStorage のキー: 保存されている文字列 } }
+// 読み込むと今の設定を置き換える。直前の設定は TRANSFER_BACKUP_KEY に残し、「元に戻す」で戻せる。
+const TRANSFER_KEYS = ["myMethods", "customRates", CUSTOM_METHODS_KEY, STORE_RATES_KEY, METHODS_VERSION_KEY, LOCAL_AUTO_KEY];
+const TRANSFER_BACKUP_KEY = "settingsBackup";
+const TRANSFER_PENDING_KEY = "pendingTransfer"; // index.html の先頭で、リンクのコードを一時保存する
+const TRANSFER_QR_MAX = 1500; // これより長いURLはQRが細かくなりすぎて読み取りにくい
+const TRANSFER_CODE_RE = /TC[01][A-Za-z0-9_-]{8,}/;
+
+function collectSettings() {
+  const d = {};
+  for (const k of TRANSFER_KEYS) {
+    const v = localStorage.getItem(k);
+    if (v != null) d[k] = v;
+  }
+  return { v: 1, t: Date.now(), d };
+}
+function bytesToB64url(bytes) {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function b64urlToBytes(str) {
+  const s = atob(str.replace(/-/g, "+").replace(/_/g, "/"));
+  const out = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+  return out;
+}
+async function pipeBytes(bytes, stream) {
+  const res = new Response(new Blob([bytes]).stream().pipeThrough(stream));
+  return new Uint8Array(await res.arrayBuffer());
+}
+async function encodeSettings(obj) {
+  const raw = new TextEncoder().encode(JSON.stringify(obj));
+  if (typeof CompressionStream === "function") {
+    try { return "TC1" + bytesToB64url(await pipeBytes(raw, new CompressionStream("deflate-raw"))); } catch (e) { /* 非圧縮で */ }
+  }
+  return "TC0" + bytesToB64url(raw);
+}
+// 貼り付けた文章（共有したメッセージやリンクごとでもよい）からコードを取り出して読む。失敗したら Error（message は利用者向け）
+async function decodeSettings(text) {
+  const m = TRANSFER_CODE_RE.exec(String(text || "").replace(/\s+/g, ""));
+  if (!m) throw new Error("引き継ぎコードが見つかりません。前の端末で「書き出す」→「コピー」したものを、そのまま貼り付けてください。");
+  const code = m[0];
+  let bytes;
+  try { bytes = b64urlToBytes(code.slice(3)); } catch (e) { throw new Error("コードが途中で切れているようです。もう一度コピーしてください。"); }
+  if (code[2] === "1") {
+    if (typeof DecompressionStream !== "function") throw new Error("このブラウザでは読み込めません。ブラウザを最新版にするか、別のブラウザでお試しください。");
+    try { bytes = await pipeBytes(bytes, new DecompressionStream("deflate-raw")); } catch (e) { throw new Error("コードが途中で切れているようです。もう一度コピーしてください。"); }
+  }
+  let obj;
+  try { obj = JSON.parse(new TextDecoder().decode(bytes)); } catch (e) { throw new Error("コードが途中で切れているようです。もう一度コピーしてください。"); }
+  if (!obj || obj.v !== 1 || !obj.d || typeof obj.d !== "object") throw new Error("トクコムの引き継ぎコードではないようです。");
+  // 知っているキーだけを、JSON として読める値だけ使う
+  const d = {};
+  for (const k of TRANSFER_KEYS) {
+    const v = obj.d[k];
+    if (typeof v !== "string") continue;
+    try { JSON.parse(v); } catch (e) { continue; }
+    d[k] = v;
+  }
+  return { v: 1, t: Number(obj.t) || 0, d };
+}
+function settingsSummary(obj) {
+  const parse = (k, def) => { try { return JSON.parse(obj.d[k] || def); } catch (e) { return JSON.parse(def); } };
+  const sel = parse("myMethods", "null");
+  const rates = parse("customRates", "{}");
+  const customs = parse(CUSTOM_METHODS_KEY, "[]");
+  const entries = parse(STORE_RATES_KEY, "[]");
+  const n = x => Array.isArray(x) ? x.length : (x && typeof x === "object" ? Object.keys(x).length : 0);
+  return {
+    methods: Array.isArray(sel) ? sel.length : null, // null = 選んだことがない（初期設定のまま）
+    rates: n(rates),
+    customs: n(customs),
+    entries: n(entries),
+    local: obj.d[LOCAL_AUTO_KEY] === "1"
+  };
+}
+function formatDateTime(t) {
+  if (!t) return "";
+  const d = new Date(t);
+  const p = x => String(x).padStart(2, "0");
+  return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function summaryHtml(obj, title) {
+  const s = settingsSummary(obj);
+  const items = [
+    `持っている決済手段: ${s.methods == null ? "初期設定のまま" : s.methods + "件"}`,
+    `基本還元率の設定: ${s.rates}件`,
+    `一覧にない支払方法: ${s.customs}件`,
+    `店舗ごとの還元率: ${s.entries}件`,
+    `現在地の自治体キャンペーン: ${s.local ? "オン" : "オフ"}`
+  ];
+  return `<div>${escapeHtml(title)}${obj.t ? `（${escapeHtml(formatDateTime(obj.t))}）` : ""}</div><ul>${items.map(x => `<li>${escapeHtml(x)}</li>`).join("")}</ul>`;
+}
+function transferUrl(code) {
+  return location.origin + "/#transfer=" + code;
+}
+function transferMessage(code) {
+  return "トクコムの設定の引き継ぎコードです。新しい端末でトクコムの「設定」→「設定の引き継ぎ」→「読み込む」に、このメッセージをそのまま貼り付けてください（下のリンクを開いても読み込めます）。\n" + transferUrl(code);
+}
+function trackTransfer(action) {
+  if (typeof gtag === "function") gtag("event", "settings_transfer", { action });
+}
+function openTransferDialog(dlg) {
+  overlay.classList.remove("hidden");
+  dlg.classList.remove("hidden");
+}
+function closeTransferDialog(dlg) {
+  dlg.classList.add("hidden");
+  overlay.classList.add("hidden");
+}
+
+// 書き出し
+const transferExportDialog = document.getElementById("transferExportDialog");
+const transferExportStatus = document.getElementById("transferExportStatus");
+const transferQr = document.getElementById("transferQr");
+const transferShareBtn = document.getElementById("transferShareBtn");
+let transferExportCode = "";
+let qrLibPromise = null;
+function loadQrLib() {
+  if (window.qrcode) return Promise.resolve(window.qrcode);
+  if (!qrLibPromise) {
+    qrLibPromise = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "./qrcode.js";
+      s.onload = () => window.qrcode ? resolve(window.qrcode) : reject(new Error("qrcode"));
+      s.onerror = () => { qrLibPromise = null; reject(new Error("qrcode")); };
+      document.head.appendChild(s);
+    });
+  }
+  return qrLibPromise;
+}
+document.getElementById("transferExportBtn").addEventListener("click", async () => {
+  const obj = collectSettings();
+  transferExportCode = await encodeSettings(obj);
+  document.getElementById("transferExportSummary").innerHTML = summaryHtml(obj, "この端末の設定");
+  transferExportStatus.textContent = "";
+  transferQr.innerHTML = "";
+  transferQr.classList.add("hidden");
+  transferShareBtn.classList.toggle("hidden", typeof navigator.share !== "function");
+  openTransferDialog(transferExportDialog);
+});
+document.getElementById("transferCopyBtn").addEventListener("click", async () => {
+  const text = transferMessage(transferExportCode);
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    // クリップボードが使えない環境では、読み込み欄を使って手でコピーしてもらう
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch (e2) { /* 無視 */ }
+    ta.remove();
+  }
+  transferExportStatus.textContent = "コピーしました。新しい端末に送って、「読み込む」に貼り付けてください。";
+  trackTransfer("copy");
+});
+transferShareBtn.addEventListener("click", async () => {
+  try {
+    await navigator.share({ text: transferMessage(transferExportCode) });
+    trackTransfer("share");
+  } catch (e) { /* キャンセル */ }
+});
+document.getElementById("transferQrBtn").addEventListener("click", async () => {
+  const url = transferUrl(transferExportCode);
+  transferQr.classList.remove("hidden");
+  if (url.length > TRANSFER_QR_MAX) {
+    transferQr.innerHTML = `<p class="hint">登録が多いため、QRコードに入りきりません。「コピー」か「ファイルに保存」をお使いください。</p>`;
+    return;
+  }
+  try {
+    const qrcode = await loadQrLib();
+    const qr = qrcode(0, "L");
+    qr.addData(url);
+    qr.make();
+    // iPhone・iPad では、ホーム画面に追加したアプリと Safari の保存場所が別なので注意を出す
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    transferQr.innerHTML = `<img alt="設定の引き継ぎ用QRコード" src="${qr.createDataURL(4, 4)}">` +
+      (ios ? `<p class="hint">「ホーム画面に追加」したトクコムを新しい iPhone でも使う場合は、読み取ると Safari で開くため、アプリには入りません。アプリの中の「読み込む」でコードを貼り付けてください。</p>` : "");
+    trackTransfer("qr");
+  } catch (e) {
+    transferQr.innerHTML = `<p class="hint">QRコードを表示できませんでした。通信できる場所でもう一度お試しください。</p>`;
+  }
+});
+document.getElementById("transferFileBtn").addEventListener("click", () => {
+  const d = new Date();
+  const p = x => String(x).padStart(2, "0");
+  const name = `tokucom-settings-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}.txt`;
+  const blob = new Blob([transferMessage(transferExportCode) + "\n"], { type: "text/plain" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  transferExportStatus.textContent = `「${name}」を保存しました。`;
+  trackTransfer("file");
+});
+document.getElementById("transferExportClose").addEventListener("click", () => closeTransferDialog(transferExportDialog));
+
+// 読み込み
+const transferImportDialog = document.getElementById("transferImportDialog");
+const transferCode = document.getElementById("transferCode");
+const transferImportSummary = document.getElementById("transferImportSummary");
+const transferImportStatus = document.getElementById("transferImportStatus");
+const transferImportDo = document.getElementById("transferImportDo");
+const transferUndo = document.getElementById("transferUndo");
+const transferFile = document.getElementById("transferFile");
+let transferParsed = null;
+function loadTransferBackup() {
+  try {
+    const b = JSON.parse(localStorage.getItem(TRANSFER_BACKUP_KEY) || "null");
+    return b && b.v === 1 && b.d ? b : null;
+  } catch (e) { return null; }
+}
+function renderTransferUndo() {
+  const b = loadTransferBackup();
+  transferUndo.classList.toggle("hidden", !b);
+  if (b) transferUndo.textContent = `読み込む前の設定に戻す（${formatDateTime(b.t)} に置き換えた設定）`;
+}
+async function checkTransferCode() {
+  transferParsed = null;
+  transferImportSummary.classList.add("hidden");
+  transferImportStatus.textContent = "";
+  const text = transferCode.value.trim();
+  if (!text) return;
+  try {
+    transferParsed = await decodeSettings(text);
+    transferImportSummary.innerHTML = summaryHtml(transferParsed, "読み込む設定") +
+      `<div>今のこの端末の設定は、この内容に置き換わります。</div>`;
+    transferImportSummary.classList.remove("hidden");
+  } catch (e) {
+    transferImportStatus.textContent = e.message;
+  }
+}
+function openTransferImport(code) {
+  transferCode.value = code || "";
+  transferFile.value = "";
+  renderTransferUndo();
+  openTransferDialog(transferImportDialog);
+  checkTransferCode();
+}
+// 設定を置き換えて開き直す（開き直すと、古い版の設定は migrateMethods などが今の形に直す）
+function applySettings(obj, backup) {
+  if (backup) localStorage.setItem(TRANSFER_BACKUP_KEY, JSON.stringify(backup));
+  for (const k of TRANSFER_KEYS) {
+    if (obj.d[k] != null) localStorage.setItem(k, obj.d[k]);
+    else localStorage.removeItem(k);
+  }
+  setTimeout(() => location.reload(), 900);
+}
+document.getElementById("transferImportBtn").addEventListener("click", () => openTransferImport(""));
+transferCode.addEventListener("input", checkTransferCode);
+document.getElementById("transferPickFile").addEventListener("click", () => transferFile.click());
+transferFile.addEventListener("change", async () => {
+  const f = transferFile.files && transferFile.files[0];
+  if (!f) return;
+  transferCode.value = (await f.text()).slice(0, 200000);
+  checkTransferCode();
+});
+transferImportDo.addEventListener("click", async () => {
+  if (!transferParsed) await checkTransferCode();
+  if (!transferParsed) {
+    if (!transferImportStatus.textContent) transferImportStatus.textContent = "引き継ぎコードを貼り付けてください。";
+    return;
+  }
+  const backup = { ...collectSettings(), t: Date.now() };
+  applySettings(transferParsed, backup);
+  transferImportDo.disabled = true;
+  transferImportSummary.innerHTML = "<div>読み込みました。開き直します…</div>";
+  trackTransfer("import");
+});
+transferUndo.addEventListener("click", () => {
+  const b = loadTransferBackup();
+  if (!b) return;
+  // 戻した後も、もう一度やり直せるように今の設定と入れ替える
+  applySettings(b, { ...collectSettings(), t: Date.now() });
+  transferImportStatus.textContent = "";
+  transferImportSummary.innerHTML = "<div>読み込む前の設定に戻しました。開き直します…</div>";
+  transferImportSummary.classList.remove("hidden");
+  trackTransfer("undo");
+});
+document.getElementById("transferImportClose").addEventListener("click", () => closeTransferDialog(transferImportDialog));
+overlay.addEventListener("click", () => {
+  closeTransferDialog(transferExportDialog);
+  closeTransferDialog(transferImportDialog);
+});
+
+// QRコード・リンクから開いたとき（index.html の先頭でコードを一時保存している）
+(function () {
+  let code = null;
+  try {
+    code = sessionStorage.getItem(TRANSFER_PENDING_KEY);
+    if (code) sessionStorage.removeItem(TRANSFER_PENDING_KEY);
+  } catch (e) { /* 無視 */ }
+  if (code) openTransferImport(code);
+})();
 
 // 右上メニュー（menu.js）から呼ぶ
 window.tokucomApp = {

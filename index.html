@@ -68,6 +68,7 @@
     #transferCode { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; height: 5.5em; word-break: break-all; }
     .transfer-summary { background: #f2f8f2; border-radius: 8px; padding: 8px 10px; font-size: 14px; line-height: 1.6; margin-top: 10px; }
     .transfer-summary ul { margin: 4px 0; padding-left: 1.2em; }
+    .transfer-warn { background: #fff3dc; color: #5a4300; border: 1px solid #f0d89a; border-radius: 8px; padding: 8px 10px; font-size: 13px; line-height: 1.5; margin-top: 8px; }
     .transfer-ok { color: #2e7d32; font-size: 13px; margin-top: 8px; min-height: 1em; }
     .transfer-undo { width: auto; background: none; color: #666; border: none; text-decoration: underline; font-size: 12px; padding: 4px 0; margin-top: 10px; }
     #transferExportDialog, #transferImportDialog { max-height: 90vh; overflow-y: auto; }
@@ -357,6 +358,7 @@
     <button id="transferPickFile" class="btn-outline">ファイルから読み込む</button>
     <input id="transferFile" type="file" accept=".txt,text/plain" class="hidden">
     <div id="transferImportSummary" class="transfer-summary hidden"></div>
+    <div id="transferImportWarn" class="transfer-warn hidden">今のこの端末の設定は、上の内容に置き換わります。</div>
     <div id="transferImportStatus" class="entry-status" role="alert"></div>
     <div style="display:flex; gap:8px;">
       <button id="transferImportDo">読み込む</button>

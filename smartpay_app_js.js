@@ -2110,6 +2110,7 @@ const transferImportDialog = document.getElementById("transferImportDialog");
 const transferCode = document.getElementById("transferCode");
 const transferImportSummary = document.getElementById("transferImportSummary");
 const transferImportStatus = document.getElementById("transferImportStatus");
+const transferImportWarn = document.getElementById("transferImportWarn");
 const transferImportDo = document.getElementById("transferImportDo");
 const transferUndo = document.getElementById("transferUndo");
 const transferFile = document.getElementById("transferFile");
@@ -2128,14 +2129,15 @@ function renderTransferUndo() {
 async function checkTransferCode() {
   transferParsed = null;
   transferImportSummary.classList.add("hidden");
+  transferImportWarn.classList.add("hidden");
   transferImportStatus.textContent = "";
   const text = transferCode.value.trim();
   if (!text) return;
   try {
     transferParsed = await decodeSettings(text);
-    transferImportSummary.innerHTML = summaryHtml(transferParsed, "読み込む設定") +
-      `<div>今のこの端末の設定は、この内容に置き換わります。</div>`;
+    transferImportSummary.innerHTML = summaryHtml(transferParsed, "読み込む設定");
     transferImportSummary.classList.remove("hidden");
+    transferImportWarn.classList.remove("hidden");
   } catch (e) {
     transferImportStatus.textContent = e.message;
   }
@@ -2174,6 +2176,7 @@ transferImportDo.addEventListener("click", async () => {
   const backup = { ...collectSettings(), t: Date.now() };
   applySettings(transferParsed, backup);
   transferImportDo.disabled = true;
+  transferImportWarn.classList.add("hidden");
   transferImportSummary.innerHTML = "<div>読み込みました。開き直します…</div>";
   trackTransfer("import");
 });
@@ -2183,6 +2186,7 @@ transferUndo.addEventListener("click", () => {
   // 戻した後も、もう一度やり直せるように今の設定と入れ替える
   applySettings(b, { ...collectSettings(), t: Date.now() });
   transferImportStatus.textContent = "";
+  transferImportWarn.classList.add("hidden");
   transferImportSummary.innerHTML = "<div>読み込む前の設定に戻しました。開き直します…</div>";
   transferImportSummary.classList.remove("hidden");
   trackTransfer("undo");

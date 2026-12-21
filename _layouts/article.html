@@ -87,46 +87,11 @@
     .toc h4 { margin: 4px 0; text-align: center; font-weight: bold; }
     .toc ul { margin: 4px 0; padding-left: 20px; }
     .toc a { color: #1366d6; text-decoration: none; }
-    /* 下へ読み進めるとヘッダーを隠し、少し上に戻すと出す（☰メニューにすぐ届くように） */
-    body > header { position: sticky; top: 0; z-index: 1000; transition: transform .25s ease, box-shadow .25s ease; }
-    body > header.tc-header-hidden { transform: translateY(-100%); }
-    body > header.tc-header-float { box-shadow: 0 2px 8px rgba(0,0,0,.18); }
-    /* 目次などで見出しに飛んだとき、ヘッダーに隠れないように */
-    h2, h3, [id] { scroll-margin-top: 72px; }
-    @media (prefers-reduced-motion: reduce) { body > header { transition: none; } }
   </style>
 </head>
 <body>
   <header><a href="/">お得コンパス</a></header>
   <script src="/menu.js"></script>
-  <script>
-    // 下にスクロール中はヘッダーを隠し、上に少し戻したら表示する
-    (function () {
-      var header = document.querySelector("body > header");
-      if (!header) return;
-      var lastY = window.scrollY, ticking = false;
-      function update() {
-        ticking = false;
-        var y = window.scrollY, h = header.offsetHeight;
-        if (document.body.classList.contains("tc-menu-lock")) { lastY = y; return; }
-        if (y <= h) {
-          header.classList.remove("tc-header-hidden", "tc-header-float");
-        } else if (y > lastY + 6) {
-          header.classList.add("tc-header-hidden");
-          header.classList.add("tc-header-float");
-        } else if (y < lastY - 6) {
-          header.classList.remove("tc-header-hidden");
-          header.classList.add("tc-header-float");
-        } else {
-          return; // 小さな揺れは無視（lastY も据え置き）
-        }
-        lastY = y;
-      }
-      window.addEventListener("scroll", function () {
-        if (!ticking) { ticking = true; requestAnimationFrame(update); }
-      }, { passive: true });
-    })();
-  </script>
   <main>
     {% if page.date %}
     <nav class="breadcrumb"><a href="/">トップ</a> › <a href="/articles/">記事一覧</a></nav>

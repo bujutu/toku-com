@@ -1,6 +1,16 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
+  <script>
+    // 設定の引き継ぎリンク（/#transfer=…）で開いたときは、Analytics や広告が URL を読む前に
+    // コードを URL から外して一時保存する（読み込みは smartpay_app_js.js が行う）
+    (function () {
+      var m = /^#transfer=([A-Za-z0-9_-]+)$/.exec(location.hash);
+      if (!m) return;
+      try { sessionStorage.setItem("pendingTransfer", m[1]); } catch (e) { /* 保存できなければ貼り付けで */ }
+      history.replaceState(null, "", location.pathname + location.search);
+    })();
+  </script>
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-VXVWSQGHXH"></script>
   <script>
@@ -41,6 +51,27 @@
     .set-rates { border-top-color: #e08a00; }
     .set-rates .entry-row, .set-rates .entry-add { background: #fff8ec; }
     .set-app { border-top-color: #888; }
+    /* 設定の引き継ぎ */
+    .set-transfer { border-top-color: #2e7d32; }
+    .transfer-btns { display: flex; gap: 8px; }
+    .transfer-btns button { margin-top: 0; }
+    .transfer-ways { margin: 10px 0 0; }
+    .transfer-way { border-top: 1px solid #eee; padding: 10px 0 4px; }
+    .transfer-way:first-child { border-top: none; padding-top: 4px; }
+    .transfer-way-title { font-weight: bold; font-size: 14px; }
+    .transfer-way .hint { margin: 2px 0 0; font-size: 12px; }
+    .transfer-way .transfer-btns { margin-top: 8px; }
+    .transfer-way .transfer-btns button { padding: 10px; font-size: 15px; }
+    .btn-outline { background: white; color: #1366d6; border: 1px solid #1366d6; }
+    .transfer-qr { text-align: center; margin-top: 8px; }
+    .transfer-qr img { width: 100%; max-width: 260px; image-rendering: pixelated; border: 1px solid #eee; }
+    #transferCode { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; height: 5.5em; word-break: break-all; }
+    .transfer-summary { background: #f2f8f2; border-radius: 8px; padding: 8px 10px; font-size: 14px; line-height: 1.6; margin-top: 10px; }
+    .transfer-summary ul { margin: 4px 0; padding-left: 1.2em; }
+    .transfer-warn { background: #fff3dc; color: #5a4300; border: 1px solid #f0d89a; border-radius: 8px; padding: 8px 10px; font-size: 13px; line-height: 1.5; margin-top: 8px; }
+    .transfer-ok { color: #2e7d32; font-size: 13px; margin-top: 8px; min-height: 1em; }
+    .transfer-undo { width: auto; background: none; color: #666; border: none; text-decoration: underline; font-size: 12px; padding: 4px 0; margin-top: 10px; }
+    #transferExportDialog, #transferImportDialog { max-height: 90vh; overflow-y: auto; }
 
     /* 持っている決済手段の行：左半分 = チェックの切り替え、右半分 = その決済手段の還元率設定 */
     .method-row { display: flex; align-items: stretch; background: #f2f6fc; border-radius: 6px; margin-bottom: 6px; overflow: hidden; }
@@ -203,6 +234,15 @@
       </div>
     </section>
 
+    <section class="set-card set-transfer">
+      <h3>設定の引き継ぎ</h3>
+      <p class="hint">機種変更やブラウザを変えるときに、持っている決済手段・基本還元率・店舗ごとの還元率などをそのまま移せます。設定はこの端末にだけ保存されているので、ときどき書き出しておくと安心です。</p>
+      <div class="transfer-btns">
+        <button id="transferExportBtn">書き出す</button>
+        <button id="transferImportBtn" class="btn-outline">読み込む</button>
+      </div>
+    </section>
+
     <section class="set-card set-app">
       <h3>アプリの更新</h3>
       <button id="clearCacheBtn" class="small secondary">アップデート</button>
@@ -276,6 +316,56 @@
       <button id="customDelete" class="secondary">削除</button>
       <button id="customClose" class="secondary">閉じる</button>
     </div>
+  </div>
+
+  <!-- 設定の引き継ぎ：書き出し -->
+  <div id="transferExportDialog" class="dialog hidden" role="dialog" aria-modal="true" aria-labelledby="transferExportTitle">
+    <strong id="transferExportTitle">設定を書き出す</strong>
+    <div id="transferExportSummary" class="transfer-summary"></div>
+    <div class="transfer-ways">
+      <div class="transfer-way">
+        <div class="transfer-way-title">引き継ぎコードを送る</div>
+        <p class="hint">LINE の自分宛てやメモなどで新しい端末に送り、「読み込む」に貼り付けます。ホーム画面に追加したアプリでも使えます。</p>
+        <div class="transfer-btns">
+          <button id="transferCopyBtn">コピー</button>
+          <button id="transferShareBtn" class="btn-outline hidden">共有</button>
+        </div>
+      </div>
+      <div class="transfer-way">
+        <div class="transfer-way-title">QRコードで移す</div>
+        <p class="hint">新しい端末のカメラで読み取ると、トクコムが開いて読み込めます。</p>
+        <div class="transfer-btns"><button id="transferQrBtn" class="btn-outline">QRコードを表示</button></div>
+        <div id="transferQr" class="transfer-qr hidden"></div>
+      </div>
+      <div class="transfer-way">
+        <div class="transfer-way-title">ファイルに保存</div>
+        <p class="hint">バックアップ用です。パソコンでも読み込めます。</p>
+        <div class="transfer-btns"><button id="transferFileBtn" class="btn-outline">ファイルに保存</button></div>
+      </div>
+    </div>
+    <div class="transfer-warn">引き継ぎコード・QRコード・ファイルには、登録した店名やコメントなどの設定がそのまま入っています（暗号化はしていません）。情報の取り扱いにはご注意ください。</div>
+    <div id="transferExportStatus" class="transfer-ok" role="status"></div>
+    <div style="display:flex; gap:8px;">
+      <button id="transferExportClose" class="secondary">閉じる</button>
+    </div>
+  </div>
+
+  <!-- 設定の引き継ぎ：読み込み -->
+  <div id="transferImportDialog" class="dialog hidden" role="dialog" aria-modal="true" aria-labelledby="transferImportTitle">
+    <strong id="transferImportTitle">設定を読み込む</strong>
+    <label class="field">引き継ぎコード
+      <textarea id="transferCode" placeholder="前の端末で「書き出す」→「コピー」したコードを貼り付けてください" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    </label>
+    <button id="transferPickFile" class="btn-outline">ファイルから読み込む</button>
+    <input id="transferFile" type="file" accept=".txt,text/plain" class="hidden">
+    <div id="transferImportSummary" class="transfer-summary hidden"></div>
+    <div id="transferImportWarn" class="transfer-warn hidden">今のこの端末の設定は、上の内容に置き換わります。</div>
+    <div id="transferImportStatus" class="entry-status" role="alert"></div>
+    <div style="display:flex; gap:8px;">
+      <button id="transferImportDo">読み込む</button>
+      <button id="transferImportClose" class="secondary">閉じる</button>
+    </div>
+    <button id="transferUndo" class="transfer-undo hidden"></button>
   </div>
 
   <script src="./smartpay_app_js.js"></script>

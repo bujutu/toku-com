@@ -34,7 +34,14 @@
     ".tc-menu-status{font-size:12px;color:#2e7d32;padding:0 12px 6px 62px;min-height:0}",
     ".tc-menu-status:empty{display:none}",
     "body.tc-menu-lock{overflow:hidden}",
-    "@media (prefers-reduced-motion:reduce){.tc-menu,.tc-menu-overlay{transition:none}}"
+    // 下へスクロール中はヘッダーを隠し、少し上に戻すと画面上部に出す（下の autoHideHeader）。
+    // z-index はトップの設定ダイアログ（.overlay 900 / .dialog 1000）より下。
+    "header.tc-autohide{position:sticky;top:0;z-index:800;transition:transform .25s ease,box-shadow .25s ease}",
+    "header.tc-header-hidden{transform:translateY(-100%)}",
+    "header.tc-header-float{box-shadow:0 2px 8px rgba(0,0,0,.18)}",
+    // 目次などで見出しに飛んだとき、ヘッダーに隠れないように
+    "h2[id],h3[id],h4[id]{scroll-margin-top:72px}",
+    "@media (prefers-reduced-motion:reduce){.tc-menu,.tc-menu-overlay,header.tc-autohide{transition:none}}"
   ].join("\n");
   var style = document.createElement("style");
   style.textContent = css;
@@ -170,4 +177,29 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
+
+  // 下へスクロール中はヘッダーを隠し、少し上に戻したら表示する（どこからでも☰に届くように）
+  (function autoHideHeader() {
+    header.classList.add("tc-autohide");
+    var lastY = window.scrollY, ticking = false;
+    function update() {
+      ticking = false;
+      var y = window.scrollY;
+      if (isOpen()) { lastY = y; return; }
+      if (y <= header.offsetHeight) {
+        header.classList.remove("tc-header-hidden", "tc-header-float");
+      } else if (y > lastY + 6) {
+        header.classList.add("tc-header-hidden", "tc-header-float");
+      } else if (y < lastY - 6) {
+        header.classList.remove("tc-header-hidden");
+        header.classList.add("tc-header-float");
+      } else {
+        return; // 小さな揺れは無視（lastY も据え置き）
+      }
+      lastY = y;
+    }
+    window.addEventListener("scroll", function () {
+      if (!ticking) { ticking = true; requestAnimationFrame(update); }
+    }, { passive: true });
+  })();
 })();

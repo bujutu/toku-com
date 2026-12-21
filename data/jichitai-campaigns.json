@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-09T06:26:58+09:00",
+ "updated": "2026-12-22T04:08:59+09:00",
  "sources": {
   "PayPay": "https://paypay.ne.jp/event/support-local/",
   "d払い": "https://service.smt.docomo.ne.jp/keitai_payment/campaign/dpay_ouen/",
@@ -17,6 +17,17 @@
    "end": "2027-01-31",
    "limit": "6,000ポイント／回・6,000ポイント／期間",
    "url": "https://paypay.ne.jp/notice/20261113/cp-jichitai/"
+  },
+  {
+   "pref": "秋田県",
+   "city": "秋田市",
+   "title": "秋田県 秋田市",
+   "method": "d払い",
+   "rate": 30.0,
+   "start": "2027-01-04",
+   "end": "2027-01-31",
+   "limit": "6,000ポイント／回・6,000ポイント／期間",
+   "url": "https://service.smt.docomo.ne.jp/keitai_payment/campaign/dpay_ouen/akita_02/"
   },
   {
    "pref": "茨城県",

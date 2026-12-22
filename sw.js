@@ -8,7 +8,8 @@
 // v2: ネットワーク取得時にブラウザのHTTPキャッシュを使わず、毎回サーバーに最新か確認するようにした。
 // v3: 右上メニュー（menu.js）を追加。
 // v4: アプリ本体は保存済みのものを先に表示するようにした。
-const CACHE = "tokucom-v4";
+// v5: バックアップページ（backup.html・backup.js・qrcode.js）を追加。
+const CACHE = "tokucom-v5";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -16,6 +17,9 @@ const APP_SHELL = [
   "./privacypolicy.html",
   "./smartpay_app_js.js",
   "./menu.js",
+  "./backup.html",
+  "./backup.js",
+  "./qrcode.js",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png"

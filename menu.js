@@ -57,6 +57,7 @@
     settings: svg('<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'),
     articles: svg('<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/>'),
     howto: svg('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17.5v.01"/>'),
+    backup: svg('<path d="M12 3v11M7.5 9.5L12 14l4.5-4.5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>'),
     update: svg('<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>'),
     share: svg('<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>')
   };
@@ -66,6 +67,7 @@
     [
       { key: "home", href: "/", label: "トクコム", desc: "トップ・お店の検索" },
       { key: "settings", action: "settings", label: "設定", desc: "持っている決済手段・店舗ごとの還元率" },
+      { key: "backup", href: "/backup.html", label: "バックアップ", desc: "設定の書き出し・読み込み（機種変更）" },
       { key: "articles", href: "/articles/", label: "記事一覧" },
       { key: "howto", href: "/how-to.html", label: "使い方" }
     ],

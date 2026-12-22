@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <script>
+    // バックアップのリンク・QRコード（#transfer=…）で開いたときは、Analytics や広告が URL を読む前に
+    // コードを URL から外して一時保存する（読み込みは backup.js が行う）
+    (function () {
+      var m = /^#transfer=([A-Za-z0-9_-]+)$/.exec(location.hash);
+      if (!m) return;
+      try { sessionStorage.setItem("pendingTransfer", m[1]); } catch (e) { /* 保存できなければ貼り付けで */ }
+      history.replaceState(null, "", location.pathname + location.search);
+    })();
+  </script>
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-VXVWSQGHXH"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+
+    gtag('config', 'G-VXVWSQGHXH');
+  </script>
+  <meta charset="UTF-8">
+  <title>お得コンパス｜バックアップ</title>
+  <link rel="canonical" href="https://tokucom.jp/backup.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="お得コンパスの設定（持っている決済手段・店舗ごとの還元率など）を書き出して、機種変更や別のブラウザに移せます。">
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", Meiryo, sans-serif; margin: 0; background: #f7f7f7; color: #111; }
+    header { background: #1366d6; color: white; padding: 16px; text-align: center; font-size: 20px; line-height: 28px; }
+    header a { color: white; text-decoration: none; }
+    .container { padding: 16px; max-width: 720px; margin: 0 auto; }
+    h1 { font-size: 22px; margin: 4px 0 6px; }
+    .lead { font-size: 14px; color: #444; line-height: 1.6; margin: 0; }
+    .hidden { display: none !important; }
+    button { width: 100%; padding: 12px; margin-top: 8px; border-radius: 8px; border: none; font-size: 16px; box-sizing: border-box; background: #1366d6; color: white; cursor: pointer; font-family: inherit; }
+    button:disabled { opacity: 0.6; }
+    .btn-outline { background: white; color: #1366d6; border: 1px solid #1366d6; }
+    .card { background: white; border-radius: 10px; padding: 4px 12px 14px; margin-top: 16px; border-top: 5px solid #2e7d32; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .card.import { border-top-color: #1366d6; }
+    .card h2 { font-size: 18px; margin: 10px 0 4px; }
+    .hint { font-size: 12px; color: #555; margin: 2px 0 0; line-height: 1.5; }
+    .summary { background: #f2f8f2; border-radius: 8px; padding: 8px 10px; font-size: 14px; line-height: 1.6; margin-top: 10px; }
+    .summary ul { margin: 4px 0; padding-left: 1.2em; }
+    .way { border-top: 1px solid #eee; padding: 10px 0 4px; }
+    .way:first-of-type { margin-top: 10px; }
+    .way-title { font-weight: bold; font-size: 14px; }
+    .btns { display: flex; gap: 8px; }
+    .btns button { padding: 10px; font-size: 15px; }
+    .qr { text-align: center; margin-top: 8px; }
+    .qr img { width: 100%; max-width: 260px; image-rendering: pixelated; border: 1px solid #eee; }
+    .warn { background: #fff3dc; color: #5a4300; border: 1px solid #f0d89a; border-radius: 8px; padding: 8px 10px; font-size: 13px; line-height: 1.5; margin-top: 10px; }
+    .ok { color: #2e7d32; font-size: 13px; margin-top: 8px; min-height: 1em; }
+    .error { color: #c62828; font-size: 13px; margin-top: 8px; min-height: 1em; }
+    .field { display: block; font-size: 13px; color: #444; margin-top: 10px; }
+    #importCode { display: block; width: 100%; margin-top: 4px; padding: 10px; border-radius: 8px; border: 1px solid #ccc; box-sizing: border-box; background: white; color: #111; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; height: 5.5em; word-break: break-all; }
+    .undo { width: auto; background: none; color: #666; text-decoration: underline; font-size: 12px; padding: 4px 0; margin-top: 10px; }
+    /* 共通フッター（全ページ同じ） */
+    .footer { background: #fff; border-top: 1px solid #e6e8ec; padding: 20px 16px; margin-top: 32px; font-size: 13px; line-height: 1.6; }
+    .footer-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; }
+    .footer-links a { color: #555; text-decoration: none; white-space: nowrap; }
+    .footer-links a:hover { color: #1366d6; }
+    .footer-copy { text-align: center; color: #888; font-size: 12px; margin: 10px 0 0; }
+    .footer-sns { display: flex; justify-content: center; margin-top: 12px; }
+    .footer-sns a { display: inline-flex; align-items: center; gap: 6px; color: #777; text-decoration: none; font-size: 12px; }
+    .footer-sns a:hover { color: #1366d6; }
+    .footer-sns svg { width: 18px; height: 18px; }
+  </style>
+</head>
+
+<body>
+  <header><a href="/">お得コンパス</a></header>
+  <script src="/menu.js"></script>
+
+  <div class="container">
+    <h1>バックアップ</h1>
+    <p class="lead">設定（持っている決済手段・基本還元率・一覧にない支払方法・店舗ごとの還元率など）は、この端末のブラウザにだけ保存されています。機種変更やブラウザを変えるときは、ここで書き出して新しい端末で読み込んでください。ときどき書き出しておくと安心です。</p>
+
+    <section class="card">
+      <h2>書き出す</h2>
+      <div id="exportSummary" class="summary"></div>
+      <div class="way">
+        <div class="way-title">コードを送る</div>
+        <p class="hint">LINE の自分宛てやメモなどで新しい端末に送り、「読み込む」に貼り付けます。ホーム画面に追加したアプリでも使えます。</p>
+        <div class="btns">
+          <button id="exportCopyBtn">コピー</button>
+          <button id="exportShareBtn" class="btn-outline hidden">共有</button>
+        </div>
+      </div>
+      <div class="way">
+        <div class="way-title">QRコードで移す</div>
+        <p class="hint">新しい端末のカメラで読み取ると、このページが開いて読み込めます。</p>
+        <div class="btns"><button id="exportQrBtn" class="btn-outline">QRコードを表示</button></div>
+        <div id="exportQr" class="qr hidden"></div>
+      </div>
+      <div class="way">
+        <div class="way-title">ファイルに保存</div>
+        <p class="hint">バックアップとして残しておけます。パソコンでも読み込めます。</p>
+        <div class="btns"><button id="exportFileBtn" class="btn-outline">ファイルに保存</button></div>
+      </div>
+      <div class="warn">コード・QRコード・ファイルには、登録した店名やコメントなどの設定がそのまま入っています（暗号化はしていません）。情報の取り扱いにはご注意ください。</div>
+      <div id="exportStatus" class="ok" role="status"></div>
+    </section>
+
+    <section id="importSection" class="card import">
+      <h2>読み込む</h2>
+      <label class="field">バックアップコード
+        <textarea id="importCode" placeholder="前の端末で「コピー」したコードを貼り付けてください" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+      </label>
+      <button id="importPickFile" class="btn-outline">ファイルから読み込む</button>
+      <input id="importFile" type="file" accept=".txt,text/plain" class="hidden">
+      <div id="importSummary" class="summary hidden"></div>
+      <div id="importWarn" class="warn hidden">今のこの端末の設定は、上の内容に置き換わります。</div>
+      <div id="importStatus" class="error" role="alert"></div>
+      <button id="importDo">読み込む</button>
+      <button id="importUndo" class="undo hidden"></button>
+    </section>
+  </div>
+
+  <script src="/backup.js"></script>
+
+  <footer class="footer">
+    <nav class="footer-links">
+      <a href="/articles/">記事一覧</a>
+      <a href="/how-to.html">使い方</a>
+      <a href="/privacypolicy.html">プライバシーポリシー</a>
+      <a href="/terms.html">利用規約</a>
+      <a href="/contact.html">お問い合わせ</a>
+    </nav>
+    <div class="footer-sns">
+      <a href="https://www.instagram.com/tokucom.jp/" target="_blank" rel="noopener" aria-label="お得コンパスのInstagram（新しいタブで開きます）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="0.6" fill="currentColor" stroke="none"/></svg><span>Instagram</span></a>
+    </div>
+    <p class="footer-copy">&copy; 2025 お得コンパス（トクコム）</p>
+  </footer>
+</body>
+</html>

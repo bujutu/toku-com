@@ -14,6 +14,9 @@
   const PENDING_KEY = "pendingTransfer"; // ページ先頭で、リンクのコードを一時保存する
   const QR_MAX = 1500; // これより長いURLはQRが細かくなりすぎて読み取りにくい
   const CODE_RE = /TC[01][A-Za-z0-9_-]{8,}/;
+  const MAX_INPUT = 300000;   // 貼り付け・ファイルから読む文字数の上限
+  const MAX_JSON = 1000000;   // 展開後の大きさの上限（バイト）
+  const MAX_ITEMS = 1000;     // 1つの設定に入れる件数の上限
   const $ = id => document.getElementById(id);
 
   function escapeHtml(str) {
@@ -38,9 +41,22 @@
     for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
     return out;
   }
-  async function pipeBytes(bytes, stream) {
-    const res = new Response(new Blob([bytes]).stream().pipeThrough(stream));
-    return new Uint8Array(await res.arrayBuffer());
+  // limit を超えたら途中でやめて Error（展開すると巨大になる細工したコードで固まらないように）
+  async function pipeBytes(bytes, stream, limit) {
+    const reader = new Blob([bytes]).stream().pipeThrough(stream).getReader();
+    const chunks = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.length;
+      if (limit && total > limit) { reader.cancel().catch(() => {}); throw new Error("too large"); }
+      chunks.push(value);
+    }
+    const out = new Uint8Array(total);
+    let pos = 0;
+    for (const c of chunks) { out.set(c, pos); pos += c.length; }
+    return out;
   }
   async function encodeSettings(obj) {
     const raw = new TextEncoder().encode(JSON.stringify(obj));
@@ -51,7 +67,9 @@
   }
   // 貼り付けた文章（共有したメッセージやリンクごとでもよい）からコードを取り出して読む。失敗したら Error（message は利用者向け）
   async function decodeSettings(text) {
-    const m = CODE_RE.exec(String(text || "").replace(/\s+/g, ""));
+    text = String(text || "");
+    if (text.length > MAX_INPUT) throw new Error("コードが長すぎます。トクコムで書き出したコードを貼り付けてください。");
+    const m = CODE_RE.exec(text.replace(/\s+/g, ""));
     if (!m) throw new Error("バックアップコードが見つかりません。前の端末で「コピー」したものを、そのまま貼り付けてください。");
     const code = m[0];
     const broken = "コードが途中で切れているようです。もう一度コピーしてください。";
@@ -59,20 +77,79 @@
     try { bytes = b64urlToBytes(code.slice(3)); } catch (e) { throw new Error(broken); }
     if (code[2] === "1") {
       if (typeof DecompressionStream !== "function") throw new Error("このブラウザでは読み込めません。ブラウザを最新版にするか、別のブラウザでお試しください。");
-      try { bytes = await pipeBytes(bytes, new DecompressionStream("deflate-raw")); } catch (e) { throw new Error(broken); }
+      try { bytes = await pipeBytes(bytes, new DecompressionStream("deflate-raw"), MAX_JSON); } catch (e) { throw new Error(broken); }
     }
+    if (bytes.length > MAX_JSON) throw new Error(broken);
     let obj;
     try { obj = JSON.parse(new TextDecoder().decode(bytes)); } catch (e) { throw new Error(broken); }
     if (!obj || obj.v !== 1 || !obj.d || typeof obj.d !== "object") throw new Error("トクコムのバックアップコードではないようです。");
-    // 知っているキーだけを、JSON として読める値だけ使う
-    const d = {};
-    for (const k of BACKUP_KEYS) {
-      const v = obj.d[k];
-      if (typeof v !== "string") continue;
-      try { JSON.parse(v); } catch (e) { continue; }
-      d[k] = v;
+    return { v: 1, t: Number(obj.t) || 0, d: sanitizeSettings(obj.d) };
+  }
+
+  // --- 読み込む内容の検査 ---
+  // コードは誰でも作れるので、中身を信用しない。知っているキーだけを、決まった形の値だけ残し、
+  // 形の合わない項目は捨てる（アプリ側も表示のときにエスケープしているが、ここでも形をそろえておく）。
+  const isRate = n => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 100;
+  const str = (v, max) => typeof v === "string" ? v.slice(0, max) : "";
+  const ID_RE = /^[\w.:\-]{1,80}$/;
+  function parseJson(v) {
+    if (typeof v !== "string") return undefined;
+    try { return JSON.parse(v); } catch (e) { return undefined; }
+  }
+  function cleanMyMethods(v) {
+    if (!Array.isArray(v)) return undefined;
+    return [...new Set(v.filter(x => typeof x === "string" && ID_RE.test(x)))].slice(0, MAX_ITEMS);
+  }
+  function cleanCustomRates(v) {
+    if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+    const out = {};
+    for (const [k, r] of Object.entries(v).slice(0, MAX_ITEMS)) {
+      if (ID_RE.test(k) && k !== "__proto__" && isRate(r)) out[k] = r;
     }
-    return { v: 1, t: Number(obj.t) || 0, d };
+    return out;
+  }
+  function cleanCustomMethods(v) {
+    if (!Array.isArray(v)) return undefined;
+    return v.filter(m => m && typeof m === "object" && typeof m.id === "string" && /^custom:[\w]{1,40}$/.test(m.id)
+        && typeof m.name === "string" && m.name.trim() && isRate(m.rate))
+      .slice(0, MAX_ITEMS)
+      .map(m => ({ id: m.id, name: str(m.name, 30), rate: m.rate }));
+  }
+  function cleanStoreRates(v) {
+    if (!Array.isArray(v)) return undefined;
+    return v.filter(e => e && typeof e === "object" && typeof e.store === "string" && e.store.trim()
+        && typeof e.methodId === "string" && e.methodId && isRate(e.rate))
+      .slice(0, MAX_ITEMS)
+      .map(e => {
+        const sent = e.share === true && e.shareState === "sent";
+        return {
+          id: typeof e.id === "string" && ID_RE.test(e.id) ? e.id : ("imp" + Math.random().toString(36).slice(2, 10)),
+          store: str(e.store, 100),
+          methodId: str(e.methodId, 120),
+          methodName: str(e.methodName, 30),
+          rate: e.rate,
+          comment: str(e.comment, 200),
+          scope: e.scope === "rate" ? "rate" : "store",
+          baseRate: isRate(e.baseRate) ? e.baseRate : null,
+          // 送信待ちの共有は、読み込んだ端末から自動で送られないように取り消す（送信済みの印だけ残す）
+          share: sent,
+          shareState: sent ? "sent" : "",
+          sentKey: sent ? str(e.sentKey, 2000) : "",
+          updatedAt: Number.isFinite(e.updatedAt) ? e.updatedAt : Date.now()
+        };
+      });
+  }
+  function sanitizeSettings(raw) {
+    const d = {};
+    const put = (k, val) => { if (val !== undefined) d[k] = JSON.stringify(val); };
+    put("myMethods", cleanMyMethods(parseJson(raw.myMethods)));
+    put("customRates", cleanCustomRates(parseJson(raw.customRates)));
+    put("customMethods", cleanCustomMethods(parseJson(raw.customMethods)));
+    put("storeRates", cleanStoreRates(parseJson(raw.storeRates)));
+    const ver = parseJson(raw.methodsVersion);
+    if (Number.isInteger(ver) && ver >= 0 && ver < 1000) d.methodsVersion = String(ver);
+    if (raw.localCampaignAuto === "1") d.localCampaignAuto = "1";
+    return d;
   }
   function formatDateTime(t) {
     if (!t) return "";
@@ -228,10 +305,23 @@
   }
   // 設定を置き換えてトップへ戻る
   function applySettings(obj, message) {
-    localStorage.setItem(BACKUP_PREV_KEY, JSON.stringify(collectSettings()));
-    for (const k of BACKUP_KEYS) {
-      if (obj.d[k] != null) localStorage.setItem(k, obj.d[k]);
-      else localStorage.removeItem(k);
+    const current = collectSettings();
+    try {
+      localStorage.setItem(BACKUP_PREV_KEY, JSON.stringify(current));
+      for (const k of BACKUP_KEYS) {
+        if (obj.d[k] != null) localStorage.setItem(k, obj.d[k]);
+        else localStorage.removeItem(k);
+      }
+    } catch (e) {
+      // 保存できる容量を超えたときなど。途中まで書き換わらないよう、元の設定に戻す
+      for (const k of BACKUP_KEYS) {
+        try {
+          if (current.d[k] != null) localStorage.setItem(k, current.d[k]);
+          else localStorage.removeItem(k);
+        } catch (e2) { /* 無視 */ }
+      }
+      importStatus.textContent = "この端末に保存できませんでした。設定は変えていません。";
+      return false;
     }
     importDo.disabled = true;
     undoBtn.disabled = true;
@@ -240,13 +330,15 @@
     importSummary.innerHTML = `<div>${escapeHtml(message)}</div>`;
     importSummary.classList.remove("hidden");
     setTimeout(() => { location.href = "/"; }, 1200);
+    return true;
   }
   codeInput.addEventListener("input", checkCode);
   $("importPickFile").addEventListener("click", () => fileInput.click());
   fileInput.addEventListener("change", async () => {
     const f = fileInput.files && fileInput.files[0];
     if (!f) return;
-    codeInput.value = (await f.text()).slice(0, 200000);
+    if (f.size > MAX_INPUT * 4) { importStatus.textContent = "ファイルが大きすぎます。トクコムで保存したファイルを選んでください。"; return; }
+    codeInput.value = (await f.text()).slice(0, MAX_INPUT);
     checkCode();
   });
   importDo.addEventListener("click", async () => {
@@ -255,15 +347,13 @@
       if (!importStatus.textContent) importStatus.textContent = "バックアップコードを貼り付けてください。";
       return;
     }
-    applySettings(parsed, "読み込みました。トップに戻ります…");
-    track("import");
+    if (applySettings(parsed, "読み込みました。トップに戻ります…")) track("import");
   });
   undoBtn.addEventListener("click", () => {
     const b = loadPrev();
     if (!b) return;
     // 戻した後も、もう一度やり直せるように今の設定と入れ替える
-    applySettings(b, "読み込む前の設定に戻しました。トップに戻ります…");
-    track("undo");
+    if (applySettings({ ...b, d: sanitizeSettings(b.d) }, "読み込む前の設定に戻しました。トップに戻ります…")) track("undo");
   });
 
   // QRコード・リンクから開いたとき（ページ先頭でコードを一時保存している）

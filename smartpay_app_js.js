@@ -857,6 +857,13 @@ function setLocalStatus(html) {
   localStatus.classList.toggle("hidden", !html);
 }
 
+// 店の検索結果が出ているか（「店名を入力してください」などの案内だけのときは false）
+function showingStoreResult() {
+  return !resultDiv.classList.contains("hidden") && !!resultDiv.querySelector(".entry-open, .cash-only");
+}
+
+// 現在地と、そこで開催中のキャンペーン一覧。
+// 検索結果が出ている間は、結果の中の案内（localCampaignNoteHtml）と重ならないよう、一覧をたたんで件数だけにする。
 function renderLocalStatus() {
   if (!currentArea) { setLocalStatus(""); return; }
   const now = new Date();
@@ -875,7 +882,13 @@ function renderLocalStatus() {
     const scope = c.scope === "all" ? " 全店舗対象" : c.scope ? " コンビニ以外の全店舗対象" : "";
     return `<li>${escapeHtml(`${store}${mName} 最大${c.rate}%${end}${scope}`)}</li>`;
   }).join("");
-  setLocalStatus(head + `<ul class="local-list">${rows}</ul>`
+  const list = `<ul class="local-list">${rows}</ul>`;
+  if (showingStoreResult()) {
+    setLocalStatus(head + `<details class="local-fold"><summary>開催中のキャンペーン ${camps.length}件を見る</summary>${list}`
+      + `<div class="local-hint">対象店だけの還元率です。</div></details>`);
+    return;
+  }
+  setLocalStatus(head + list
     + `<div class="local-hint">対象店だけの還元率です。店名を検索すると、結果の下に案内を出します（全店舗が対象と確認できたものは順位に反映します）。</div>`);
 }
 
@@ -1365,6 +1378,11 @@ function sheetRate(record, methodId) {
 searchBtn.addEventListener("click", () => doSearch());
 
 async function doSearch() {
+  await showStoreResult();
+  if (currentArea) renderLocalStatus();
+}
+
+async function showStoreResult() {
   const input = document.getElementById("storeInput").value.trim();
   if (!input) {
     resultDiv.classList.remove("hidden");

@@ -13,7 +13,7 @@
    PayPay だけだったころの /articles/paypay-jichitai-campaigns/ からは redirect_from で転送する。
    キャンペーンの中身が変わったときだけ書き換える（更新日時だけの変更ではコミットしない）。
 2. data/jichitai-campaigns.json
-   アプリの「現在地の自治体キャンペーンを反映」が読むデータ。
+   アプリの「現在地の自治体キャンペーンを表示」が読むデータ。
    %で戻ってくるポイント還元キャンペーンだけを入れる（商品券・家電購入・マイナポイント・抽選の+100%などは除く）。
 
 どれかの取得に失敗したとき（サイトに届かない・ページの作りが変わった）は、その決済手段だけ前回のデータを使い続ける。
@@ -56,6 +56,22 @@ PREF_RE = "(" + "|".join(PREFS) + ")"
 
 # 還元率がこれより高いもの（商店街イベントの「抽選で最大+100%」など）はアプリに出さない
 MAX_RATE = 50
+
+# 全店舗が対象と、自治体の公式ページで確認できたキャンペーン（手で書く）。
+# ここに書いたものだけ、アプリが還元率の順位に反映する。書いていないものは「対象店なら最大◯%」の案内だけになる。
+#
+# 自動では判定しない。決済会社の告知はどれも「指定する加盟店」としか書いておらず、
+# 同じ書き方でもスーパーやドラッグストアが対象外のことがあるため（例: 石岡市 2027年1月）。
+# 大手と中小で還元率が違うもの（最大20%・大手は10% など）も、最大の率が全店舗に当てはまらないので書かない。
+#
+# start は回を区別するためのもの（次の回は条件が変わることがあるので、毎回確認して足す）。
+# scope: "all" = コンビニを含む全店舗 / "all_except_convenience" = コンビニ以外の全店舗
+# 書き方:
+#   {"pref": "◯◯県", "city": "◯◯市", "start": "2027-04-01", "scope": "all_except_convenience",
+#    "source": "https://（全店舗が対象と書いてある公式ページ）"},
+ALL_STORE_CAMPAIGNS = [
+]
+SCOPE_TEXT = {"all": "全店舗", "all_except_convenience": "コンビニ以外の全店舗"}
 
 POST_PATH = "_posts/2026-12-06-jichitai-campaigns.md"
 TEMPLATE_PATH = "scripts/template_jichitai_post.md.j2"
@@ -409,6 +425,19 @@ def rakuten_rate_for_everyone(text, title_rate):
 FETCHERS = {"PayPay": fetch_paypay, "d払い": fetch_dpay, "au PAY": fetch_aupay, "楽天ペイ": fetch_rakuten}
 
 
+def apply_scope(campaigns):
+    """ALL_STORE_CAMPAIGNS に書いたものに scope を付ける（前回データの scope は付け直す）"""
+    table = {(s["pref"], s["city"], s["start"]): s["scope"] for s in ALL_STORE_CAMPAIGNS}
+    for c in campaigns:
+        c.pop("scope", None)
+        scope = table.get((c["pref"], c["city"], c.get("start")))
+        if scope:
+            if scope not in SCOPE_TEXT:
+                raise ValueError(f"unknown scope: {scope}")
+            c["scope"] = scope
+    return campaigns
+
+
 def load_previous():
     """前回の JSON（決済手段ごとに、取得に失敗したときの代わりに使う）"""
     for path in (JSON_PATH, "data/paypay-jichitai.json"):
@@ -453,7 +482,8 @@ def collect(today):
     pref_index = {p: i for i, p in enumerate(PREFS)}
     result.sort(key=lambda c: (pref_index.get(c["pref"], 99), c["city"], METHOD_ORDER.index(c["method"]),
                                c.get("start") or ""))
-    return result, failed
+    return apply_scope(result), failed
+
 
 def write_if_changed(path, content):
     old = None
@@ -492,6 +522,7 @@ def group_for_post(campaigns, today):
             "status": "開催予定" if start and start > today.isoformat() else "開催中",
             "period": period,
             "rate": f"最大{rate:g}%" if rate else "要確認",
+            "scope": SCOPE_TEXT.get(c.get("scope"), ""),
             "limit": c.get("limit") or "",
             "note": c.get("note") or "",
             "title": c["title"],

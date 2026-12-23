@@ -545,7 +545,7 @@ function findActiveCampaign(storeName, methodId, today) {
 }
 
 function campaignLabel(camp, today) {
-  let text = camp.local ? `${camp.area}キャンペーン・対象店のみ` : "キャンペーン中";
+  let text = camp.local ? `${camp.area}キャンペーン` : "キャンペーン中";
   if (camp.end) {
     const left = Math.round((camp.end - today) / 86400000);
     text += `（〜${camp.end.getMonth() + 1}/${camp.end.getDate()}`
@@ -556,16 +556,21 @@ function campaignLabel(camp, today) {
 }
 
 // --- 現在地の自治体キャンペーン ---
-// 「現在地の自治体キャンペーンを反映」を押したときだけ位置情報を取得し、市区町村を判定して、
-// その市区町村で開催中の自治体キャンペーン（PayPay など）の還元率を検索結果に反映する。
+// 「現在地の自治体キャンペーンを表示」を押したときだけ位置情報を取得し、市区町村を判定して、
+// その市区町村で開催中の自治体キャンペーン（PayPay など）を検索結果に出す。
+//  - 還元率の順位に反映するのは、全店舗が対象と公式に確認できたもの（scope あり）と、店舗名を指定したシートの行だけ。
+//    それ以外は対象店かどうか分からないので、順位は変えずに結果の下で「対象店なら最大◯%」と案内する。
+//    コンビニはほとんどの自治体で対象外なので、案内も出さない。
 //  - 位置情報（緯度・経度）は国土地理院の逆ジオコーダに送って市区町村コードに変えるだけで、
 //    端末にもサーバーにも保存しない。判定した市区町村もページを閉じるまでのメモリ上だけで持つ。
 //  - キャンペーンの元データ
 //    1) PayPay・d払い・au PAY・楽天ペイの公式の自治体キャンペーン一覧を毎日自動で取り込んだ /data/jichitai-campaigns.json
 //       （このリポジトリの GitHub Actions が更新。scripts/update_campaigns.py）
 //    2) キャンペーンシートで「自治体」列に市区町村名を書いた行（メルペイなど一覧がないものや、自動で拾えないものを手で追加する用）
-//       自治体: 「栃木県鹿沼市」または「鹿沼市」。複数は「、」区切り。店舗名が空なら全店舗扱い。
-//  - 対象店舗（中小店のみ、ポスター掲示店のみ など）は判定できないので、「対象店のみ」と注記して表示する。
+//       自治体: 「栃木県鹿沼市」または「鹿沼市」。複数は「、」区切り。
+//       店舗名: 店の名前 → その店の順位に反映 / 「全店舗」「全店舗（コンビニ以外）」 → 順位に反映 / 空 → 案内だけ
+//  - scope は "all"（コンビニを含む全店舗）か "all_except_convenience"（コンビニ以外の全店舗）。
+//    自動取得した分の scope は scripts/update_campaigns.py の ALL_STORE_CAMPAIGNS で付ける。
 // 現在地のマーク（地図アプリでおなじみのしずく型のピン）
 const PIN_SVG = '<svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1.5C7.86 1.5 4.5 4.86 4.5 9c0 5.6 7.5 13.5 7.5 13.5S19.5 14.6 19.5 9c0-4.14-3.36-7.5-7.5-7.5z"/><circle cx="12" cy="9" r="2.8" fill="#fff"/></svg>';
 const LOCAL_CAMPAIGN_URL = "/data/jichitai-campaigns.json";
@@ -665,8 +670,22 @@ async function detectArea() {
   return { pref, city: parts.join(""), parts, label: pref + parts.join("") };
 }
 
+// コンビニ（自治体キャンペーンでは対象外のことがほとんど）
+const CONVENIENCE_RE = /^(セブン[-・]?イレブン|ファミリーマート|ローソン|ナチュラルローソン|ミニストップ|デイリーヤマザキ|ニューデイズ|newdays|ポプラ|生活彩家|セイコーマート|ハマナスクラブ|ハセガワストア|タイエー)/i;
+// 店頭で払わないもの（ネット・モバイルオーダー・自販機・鉄道）。場所を限ったキャンペーンの対象にならない
+const NOT_LOCAL_RE = /オンライン|モバイルオーダー|eGift|自販機|ジハンピ|^(App Store|Google Play|amazon|楽天市場|Qoo10|U-NEXT|Hulu|ディズニープラス|メルカリ|Uber Eats|コミックシーモア|KKday|スポーツくじ|JR東日本|東京メトロ|相模鉄道|みなとみらい線|横浜市営地下鉄|つくばエクスプレス|ゆりかもめ)|^(都営|東急|小田急|京王|京急|西武|東武)線$/i;
+const isConvenience = name => CONVENIENCE_RE.test(String(name || "").normalize("NFKC").trim());
+const isNotLocal = name => NOT_LOCAL_RE.test(String(name || "").normalize("NFKC").trim());
+
+// シートの店舗名「全店舗」「全店舗（コンビニ以外）」→ scope。それ以外は空文字
+function sheetScope(storeText) {
+  const s = String(storeText || "").normalize("NFKC").replace(/\s+/g, "");
+  if (s === "全店舗") return "all";
+  return /^全店舗\(コンビニ(以外|を除く)\)$/.test(s) ? "all_except_convenience" : "";
+}
+
 // 現在地で今日有効な自治体キャンペーン（決済手段・店舗は問わない）
-// 1件 = { rate, start, end, methodId, method, store, area, url, limit, note }
+// 1件 = { rate, start, end, methodId, method, store, scope, area, url, limit, note }
 function localCampaignsToday(today) {
   if (!currentArea) return [];
   const list = [];
@@ -676,7 +695,7 @@ function localCampaignsToday(today) {
     const start = parseDateLocal(c.start);
     const end = parseDateLocal(c.end);
     if (!(rate > 0) || (start && today < start) || (end && today > end)) continue;
-    list.push({ rate, start, end, methodId: resolveMethodId(c.method), method: c.method, store: "",
+    list.push({ rate, start, end, methodId: resolveMethodId(c.method), method: c.method, store: "", scope: c.scope || "",
       area: c.city || c.pref, url: c.url || "", limit: c.limit || "", note: c.note || "" });
   }
   for (const c of campaignData || []) {
@@ -685,43 +704,71 @@ function localCampaignsToday(today) {
     if (!hit) continue;
     const rate = parseFloat(String(c["還元率"]).normalize("NFKC"));
     if (Number.isNaN(rate) || !isCampaignActive(c, today)) continue;
-    const store = normalizeText(c["店舗名"]) === "全店舗" ? "" : (c["店舗名"] || "");
+    const scope = sheetScope(c["店舗名"]);
+    const store = scope ? "" : (c["店舗名"] || "").trim();
     list.push({ rate, start: parseDateLocal(c["開始日"]), end: parseDateLocal(c["終了日"]),
-      methodId: resolveMethodId(c["決済手段"]), method: c["決済手段"], store, area: hit.city || hit.pref,
+      methodId: resolveMethodId(c["決済手段"]), method: c["決済手段"], store, scope, area: hit.city || hit.pref,
       url: "", limit: "", note: c["備考"] || "" });
   }
   return list.filter(c => c.methodId);
 }
 
-// この店・この決済手段に当てはまる自治体キャンペーンのうち、最も還元率が高いもの
+// このキャンペーンの対象に、この店が確実に入るか（入るものだけを順位に反映する）
+function localCoversStore(c, storeName) {
+  if (c.store) return normalizeText(c.store) === normalizeText(storeName);
+  if (isNotLocal(storeName)) return false;
+  if (c.scope === "all") return true;
+  return c.scope === "all_except_convenience" && !isConvenience(storeName);
+}
+
+// この店・この決済手段で順位に反映する自治体キャンペーンのうち、最も還元率が高いもの
 function findLocalCampaign(storeName, methodId, today) {
-  const store = normalizeText(storeName);
   let best = null;
   for (const c of localCampaignsToday(today)) {
-    if (c.methodId !== methodId) continue;
-    if (c.store && normalizeText(c.store) !== store) continue;
+    if (c.methodId !== methodId || !localCoversStore(c, storeName)) continue;
     if (!best || c.rate > best.rate) best = { ...c, local: true };
   }
   return best;
 }
 
-// 検索結果の下に出す、自治体キャンペーンの注意書き
-function localCampaignNoteHtml(camps) {
+// 対象かどうか分からないので順位に入れず、結果の下で案内だけする自治体キャンペーン
+//  results: [{ id, rate }] 結果に出ている決済手段。この店で使えて、今の還元率より高くなるものだけ案内する。
+function localGuideCampaigns(storeName, results, today) {
+  if (isConvenience(storeName) || isNotLocal(storeName)) return [];
+  return localCampaignsToday(today).filter(c => {
+    if (c.store || c.scope) return false;
+    const r = results.find(x => x.id === c.methodId);
+    return r && r.rate > 0 && c.rate > r.rate;
+  }).sort((a, b) => b.rate - a.rate);
+}
+
+// 検索結果の下に出す、自治体キャンペーンの説明
+//  used : 順位に反映したもの / guide : 案内だけするもの
+function localCampaignNoteHtml(used, guide) {
+  return localNoteBox("現在地の自治体キャンペーンを反映しています", used,
+      "このお店も対象に含まれるキャンペーンです。例外の店舗もあるため、支払う前に店頭や決済アプリで確認してください。")
+    + localNoteBox("このお店が対象なら、もっとお得", guide,
+      "対象店かどうか分からないため、上の順位には入れていません。大手チェーンは対象外のことや、還元率が低いことがあります。"
+      + "店頭のポスターか決済アプリ（PayPayなら「近くのおトク」）で確認してください。");
+}
+
+function localNoteBox(title, camps, text) {
   if (camps.length === 0) return "";
   const items = camps.map(c => {
     const mName = (methods.find(m => m.id === c.methodId) || {}).name || c.method;
-    let t = `${c.area}の${mName}キャンペーン（最大${c.rate}%`;
-    if (c.limit) t += `、付与上限 ${c.limit}`;
-    t += "）";
+    let t = `${mName} 最大${c.rate}%`;
+    const sub = [];
+    if (c.end) sub.push(`${c.end.getMonth() + 1}/${c.end.getDate()}まで`);
+    if (c.limit) sub.push(`付与上限 ${c.limit}`);
+    t += `（${[c.area, ...sub].join("、")}）`;
     if (c.note) t += ` ${c.note}`;
     const link = c.url ? ` <a href="${escapeHtml(c.url)}" target="_blank" rel="noopener">公式ページ</a>` : "";
     return `<li>${escapeHtml(t)}${link}</li>`;
   }).join("");
   return `<div class="local-note">`
-    + `<div class="local-note-title">${PIN_SVG}現在地の自治体キャンペーンを反映しています</div>`
+    + `<div class="local-note-title">${PIN_SVG}${title}</div>`
     + `<ul>${items}</ul>`
-    + `<div>対象は、その市区町村内でキャンペーンのポスターを掲示しているお店だけです（大手チェーンや一部の店舗は対象外、店舗の規模で還元率が変わることもあります）。`
-    + `対象かどうかは、店頭のポスターや決済アプリ（PayPayなら「近くのおトク」）で確認してください。</div>`
+    + `<div>${text}</div>`
     + `</div>`;
 }
 
@@ -748,10 +795,11 @@ function renderLocalStatus() {
     const mName = (methods.find(m => m.id === c.methodId) || {}).name || c.method;
     const end = c.end ? `（〜${c.end.getMonth() + 1}/${c.end.getDate()}）` : "";
     const store = c.store ? `${c.store}で ` : "";
-    return `<li>${escapeHtml(`${store}${mName} 最大${c.rate}%${end}`)}</li>`;
+    const scope = c.scope === "all" ? " 全店舗対象" : c.scope ? " コンビニ以外の全店舗対象" : "";
+    return `<li>${escapeHtml(`${store}${mName} 最大${c.rate}%${end}${scope}`)}</li>`;
   }).join("");
   setLocalStatus(head + `<ul class="local-list">${rows}</ul>`
-    + `<div class="local-hint">店名を検索すると、この還元率で比べます。キャンペーンのポスターを掲示している対象店だけの還元率なので、店頭で確認してください。</div>`);
+    + `<div class="local-hint">対象店だけの還元率です。店名を検索すると、結果の下に案内を出します（全店舗が対象と確認できたものは順位に反映します）。</div>`);
 }
 
 // 「解除」するまで反映を続ける設定。端末に保存するのは「オン」の印だけで、位置情報や市区町村は保存しない。
@@ -1324,7 +1372,7 @@ async function doSearch() {
 
   const resultList = [];
   for (const mId of methodsToShow) {
-    resultList.push({ name: methodDisplayName(mId, entryOf(mId)), ...effectiveRate(mId) });
+    resultList.push({ id: mId, name: methodDisplayName(mId, entryOf(mId)), ...effectiveRate(mId) });
   }
   // 使えない（値がない）決済手段は出さない。0% は 0% と出す。
   // 名前とラベルは左の列で折り返し、還元率は右の列にそろえる。
@@ -1350,7 +1398,7 @@ async function doSearch() {
 
   resultDiv.classList.remove("hidden");
   resultDiv.innerHTML = noticeHtml(input, isFuzzyMatch) + `<strong>${escapeHtml(matchedName)}</strong>` + offlineNoticeHtml() + rankHtml
-    + localCampaignNoteHtml(usedLocal)
+    + localCampaignNoteHtml(usedLocal, localGuideCampaigns(matchedName, resultList, today))
     + `<button type="button" class="small secondary entry-open" data-store="${escapeHtml(matchedName)}">このお店の還元率を登録する</button>`
     + recommendHtml;
 }

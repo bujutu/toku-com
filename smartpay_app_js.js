@@ -680,23 +680,48 @@ async function detectArea(pos) {
 const UA = navigator.userAgent || "";
 const IS_IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
 const IN_APP_BROWSER = /\bLine\/|Instagram|FBAN|FBAV|FB_IAB|MicroMessenger|Twitter|TikTok|BytedanceWebview/i.test(UA);
+const IS_ANDROID = /Android/.test(UA);
+// iPhone のブラウザ名（Safari 以外は、iPhone の「設定」→「アプリ」の中のそのアプリで位置情報を許可する）
+const IOS_BROWSER = !IS_IOS ? "" : /CriOS/.test(UA) ? "Chrome" : /EdgiOS/.test(UA) ? "Edge"
+  : /FxiOS/.test(UA) ? "Firefox" : /OPiOS|OPT\//.test(UA) ? "Opera" : /YJApp/.test(UA) ? "Yahoo!" : "Safari";
+// Android の Chrome（Galaxy の Samsung Internet や Edge などは別扱い）
+const IS_ANDROID_CHROME = IS_ANDROID && /Chrome\//.test(UA) && !/SamsungBrowser|EdgA|OPR\/|YJApp|; wv\)/.test(UA);
 
 function localErrorHtml(kind) {
   const retry = "直したら、もう一度ボタンを押してください。";
+  const steps = items => `<ol class="local-steps">${items.map(t => `<li>${t}</li>`).join("")}</ol>`;
   if (kind === "denied") {
     if (IN_APP_BROWSER) {
       return "位置情報を使えませんでした。LINEやInstagramなどのアプリの中で開いていると、位置情報が使えないことがあります。"
         + `画面のメニューから「${IS_IOS ? "Safari" : "ブラウザ"}で開く」を選んで開き直し、もう一度押してください。`;
     }
-    if (IS_IOS) {
+    if (IS_IOS && IOS_BROWSER === "Safari") {
       return "位置情報の利用が許可されていません（iPhoneの設定で拒否になっていると、確認の画面が出ません）。次の設定を確認してください。"
-        + "<ol class=\"local-steps\">"
-        + "<li>「設定」→「アプリ」→「Safari」→「位置情報」を「確認」または「許可」にする</li>"
-        + "<li>「設定」→「プライバシーとセキュリティ」→「位置情報サービス」がオンで、その中の「Safari Webサイト」が「使用中のみ」になっている</li>"
-        + "<li>Safariのアドレスバー左の「ぁあ」→「Webサイトの設定」→「位置情報」が「拒否」になっていない</li>"
-        + "</ol>" + retry;
+        + steps([
+          "「設定」→「アプリ」→「Safari」→「位置情報」を「確認」または「許可」にする",
+          "「設定」→「プライバシーとセキュリティ」→「位置情報サービス」がオンで、その中の「Safari Webサイト」が「使用中のみ」になっている",
+          "Safariのアドレスバー左の「ぁあ」→「Webサイトの設定」→「位置情報」が「拒否」になっていない"
+        ]) + retry;
     }
-    return "位置情報の利用が許可されていません。アドレスバー左のアイコン →「サイトの設定」（または「権限」）で位置情報を許可し、端末の位置情報がオンになっているか確認してください。" + retry;
+    if (IS_IOS) {
+      const app = IOS_BROWSER;
+      return `位置情報の利用が許可されていません（iPhoneの設定で${app}の位置情報が拒否になっていると、確認の画面が出ません）。次の設定を確認してください。`
+        + steps([
+          `「設定」→「アプリ」→「${app}」→「位置情報」を「次回または共有時に確認」か「このAppの使用中」にする`,
+          "「設定」→「プライバシーとセキュリティ」→「位置情報サービス」がオンになっている",
+          `${app}で、このサイトの位置情報を以前「許可しない」にした場合は、${app}を閉じて開き直してから試す`
+        ]) + retry;
+    }
+    if (IS_ANDROID_CHROME) {
+      return "位置情報の利用が許可されていません（以前「ブロック」を選んだ場合や、端末の設定でオフの場合は、確認の画面が出ません）。次の設定を確認してください。"
+        + steps([
+          "Chromeのアドレスバー左のアイコン →「権限」（または「サイトの設定」）→「位置情報」をオン（許可）にする",
+          "端末の「設定」→「位置情報」をオンにする",
+          "端末の「設定」→「アプリ」→「Chrome」→「権限」→「位置情報」を「アプリの使用中のみ許可」にする"
+        ]) + retry;
+    }
+    // 上のどれにも当てはまらない端末・ブラウザ（Galaxy のブラウザ、PC など）向けの一般的な案内
+    return "位置情報の利用が許可されていません。ブラウザのサイトの設定でこのサイトの位置情報を許可し、端末の位置情報がオンになっているか確認してください。" + retry;
   }
   if (kind === "unavailable") {
     return `現在地を特定できませんでした。端末の位置情報${IS_IOS ? "（「設定」→「プライバシーとセキュリティ」→「位置情報サービス」）" : ""}がオンになっているか確認して、もう一度お試しください。`;

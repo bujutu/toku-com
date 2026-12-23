@@ -650,24 +650,101 @@ function getPosition() {
   });
 }
 
-// 緯度経度 → { pref, city, parts, label }
-async function detectArea() {
-  const pos = await getPosition();
+// 位置（getCurrentPosition の結果）→ { pref, city, parts, label }。海上・国外などは null。
+// 通信の失敗は kind = "lookup" を付けて投げる（位置情報の失敗と見分けるため）。
+async function detectArea(pos) {
   const lat = pos.coords.latitude.toFixed(5);
   const lon = pos.coords.longitude.toFixed(5);
-  const [geo, table] = await Promise.all([
-    fetch(`${GSI_REVERSE_URL}?lat=${lat}&lon=${lon}`).then(r => {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
-    }),
-    loadMuniTable()
-  ]);
+  let geo, table;
+  try {
+    [geo, table] = await Promise.all([
+      fetch(`${GSI_REVERSE_URL}?lat=${lat}&lon=${lon}`).then(r => {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      }),
+      loadMuniTable()
+    ]);
+  } catch (e) {
+    e.kind = "lookup";
+    throw e;
+  }
   const code = geo && geo.results && String(Number(geo.results.muniCd));
   const row = code && table[code];
-  if (!row) return null; // 海上・国外など
+  if (!row) return null;
   const [pref, name] = row;
-  const parts = name.split(/[\s　]+/).filter(Boolean);
+  const parts = name.split(/[\s\u3000]+/).filter(Boolean);
   return { pref, city: parts.join(""), parts, label: pref + parts.join("") };
+}
+
+// 位置情報が取れなかったときの案内。端末やアプリ内ブラウザに合わせて、直し方を具体的に出す。
+const UA = navigator.userAgent || "";
+const IS_IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+const IN_APP_BROWSER = /\bLine\/|Instagram|FBAN|FBAV|FB_IAB|MicroMessenger|Twitter|TikTok|BytedanceWebview/i.test(UA);
+const IS_ANDROID = /Android/.test(UA);
+// iPhone のブラウザ名（Safari 以外は、iPhone の「設定」→「アプリ」の中のそのアプリで位置情報を許可する）
+const IOS_BROWSER = !IS_IOS ? "" : /CriOS/.test(UA) ? "Chrome" : /EdgiOS/.test(UA) ? "Edge"
+  : /FxiOS/.test(UA) ? "Firefox" : /OPiOS|OPT\//.test(UA) ? "Opera" : /YJApp/.test(UA) ? "Yahoo!" : "Safari";
+// Android の Chrome（Galaxy の Samsung Internet や Edge などは別扱い）
+const IS_ANDROID_CHROME = IS_ANDROID && /Chrome\//.test(UA) && !/SamsungBrowser|EdgA|OPR\/|YJApp|; wv\)/.test(UA);
+
+function localErrorHtml(kind) {
+  const retry = "直したら、もう一度ボタンを押してください。";
+  const steps = items => `<ol class="local-steps">${items.map(t => `<li>${t}</li>`).join("")}</ol>`;
+  if (kind === "denied") {
+    if (IN_APP_BROWSER) {
+      return "位置情報を使えませんでした。LINEやInstagramなどのアプリの中で開いていると、位置情報が使えないことがあります。"
+        + `画面のメニューから「${IS_IOS ? "Safari" : "ブラウザ"}で開く」を選んで開き直し、もう一度押してください。`;
+    }
+    if (IS_IOS && IOS_BROWSER === "Safari") {
+      return "位置情報の利用が許可されていません（iPhoneの設定で拒否になっていると、確認の画面が出ません）。次の設定を確認してください。"
+        + steps([
+          "「設定」→「アプリ」→「Safari」→「位置情報」を「確認」または「許可」にする",
+          "「設定」→「プライバシーとセキュリティ」→「位置情報サービス」がオンで、その中の「Safari Webサイト」が「使用中のみ」になっている",
+          "Safariのアドレスバー左の「ぁあ」→「Webサイトの設定」→「位置情報」が「拒否」になっていない"
+        ]) + retry;
+    }
+    if (IS_IOS) {
+      const app = IOS_BROWSER;
+      return `位置情報の利用が許可されていません（iPhoneの設定で${app}の位置情報が拒否になっていると、確認の画面が出ません）。次の設定を確認してください。`
+        + steps([
+          `「設定」→「アプリ」→「${app}」→「位置情報」を「次回または共有時に確認」か「このAppの使用中」にする`,
+          "「設定」→「プライバシーとセキュリティ」→「位置情報サービス」がオンになっている",
+          `${app}で、このサイトの位置情報を以前「許可しない」にした場合は、${app}を閉じて開き直してから試す`
+        ]) + retry;
+    }
+    if (IS_ANDROID_CHROME) {
+      return "位置情報の利用が許可されていません（以前「ブロック」を選んだ場合や、端末の設定でオフの場合は、確認の画面が出ません）。次の設定を確認してください。"
+        + steps([
+          "Chromeのアドレスバー左のアイコン →「権限」（または「サイトの設定」）→「位置情報」をオン（許可）にする",
+          "端末の「設定」→「位置情報」をオンにする",
+          "端末の「設定」→「アプリ」→「Chrome」→「権限」→「位置情報」を「アプリの使用中のみ許可」にする"
+        ]) + retry;
+    }
+    // 上のどれにも当てはまらない端末・ブラウザ（Galaxy のブラウザ、PC など）向けの一般的な案内
+    return "位置情報の利用が許可されていません。ブラウザのサイトの設定でこのサイトの位置情報を許可し、端末の位置情報がオンになっているか確認してください。" + retry;
+  }
+  if (kind === "unavailable") {
+    return `現在地を特定できませんでした。端末の位置情報${IS_IOS ? "（「設定」→「プライバシーとセキュリティ」→「位置情報サービス」）" : ""}がオンになっているか確認して、もう一度お試しください。`;
+  }
+  if (kind === "timeout") {
+    return "現在地の取得に時間がかかりすぎました。電波の良い場所で、もう一度お試しください。";
+  }
+  if (kind === "lookup") {
+    return "現在地は取得できましたが、市区町村の判定（国土地理院への通信）に失敗しました。通信環境を確認して、もう一度お試しください。";
+  }
+  if (kind === "outside") {
+    return "現在地の市区町村を判定できませんでした（日本国内でお試しください）。";
+  }
+  return "現在地を取得できませんでした。もう一度お試しください。";
+}
+
+// 失敗の種類: denied（拒否）/ unavailable（特定できない）/ timeout / lookup（通信）/ error
+function localErrorKind(e) {
+  if (e && e.kind === "lookup") return "lookup";
+  if (e && e.code === 1) return "denied";
+  if (e && e.code === 2) return "unavailable";
+  if (e && e.code === 3) return "timeout";
+  return "error";
 }
 
 // コンビニ（自治体キャンペーンでは対象外のことがほとんど）
@@ -835,17 +912,25 @@ async function runLocalDetect(auto) {
     setLocalStatus(`<div class="local-error">この端末・ブラウザでは位置情報を使えません。</div>`);
     return;
   }
+  // 位置情報は、ボタンを押した瞬間に（ほかの読み込みを待たずに）呼ぶ。
+  // 押した操作から間があくと、確認の画面を出さないブラウザがあるため。
+  const posPromise = getPosition();
   localDetecting = true;
   localBtn.disabled = true;
   updateLocalBtn();
   if (!currentArea) setLocalStatus(`<div class="local-none">現在地を確認しています…</div>`);
   let result = "error";
   try {
-    if (campaignData === null) await loadCampaigns();
-    const [area] = await Promise.all([detectArea(), loadLocalCampaignJson()]);
+    const [pos] = await Promise.all([
+      posPromise,
+      campaignData === null ? loadCampaigns() : null,
+      loadLocalCampaignJson()
+    ]);
+    const area = await detectArea(pos);
     if (!area) {
       currentArea = null;
-      setLocalStatus(`<div class="local-error">現在地の市区町村を判定できませんでした（日本国内でお試しください）。</div>`);
+      result = "outside";
+      setLocalStatus(`<div class="local-error">${localErrorHtml("outside")}</div>`);
       return;
     }
     currentArea = area;
@@ -857,17 +942,16 @@ async function runLocalDetect(auto) {
     if (!resultDiv.classList.contains("hidden") && storeInput.value.trim()) doSearch();
   } catch (e) {
     console.warn("Local campaign detection failed:", e);
-    const denied = e && e.code === 1; // PERMISSION_DENIED
-    if (denied) setLocalAuto(false);
+    const kind = localErrorKind(e);
+    result = kind;
+    if (kind === "denied") setLocalAuto(false);
     currentArea = null;
-    setLocalStatus(`<div class="local-error">${denied
-      ? "位置情報の利用が許可されていません。ブラウザの設定でこのサイトの位置情報を許可してから、もう一度押してください。"
-      : "現在地を取得できませんでした。電波の良い場所で、もう一度お試しください。"}</div>`);
+    setLocalStatus(`<div class="local-error">${localErrorHtml(kind)}</div>`);
   } finally {
     localDetecting = false;
     localBtn.disabled = false;
     updateLocalBtn();
-    // 利用状況だけを記録する（場所の情報は送らない）
+    // 利用状況と失敗の種類だけを記録する（場所の情報は送らない）
     if (typeof gtag === "function") gtag("event", "local_campaign", { result, auto: auto ? 1 : 0 });
   }
 }

@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-22T04:08:59+09:00",
+ "updated": "2026-12-23T01:55:11+09:00",
  "sources": {
   "PayPay": "https://paypay.ne.jp/event/support-local/",
   "d払い": "https://service.smt.docomo.ne.jp/keitai_payment/campaign/dpay_ouen/",
@@ -28,6 +28,17 @@
    "end": "2027-01-31",
    "limit": "6,000ポイント／回・6,000ポイント／期間",
    "url": "https://service.smt.docomo.ne.jp/keitai_payment/campaign/dpay_ouen/akita_02/"
+  },
+  {
+   "pref": "秋田県",
+   "city": "秋田市",
+   "title": "秋田県秋田市",
+   "method": "au PAY",
+   "rate": 30.0,
+   "start": "2027-01-04",
+   "end": "2027-01-31",
+   "limit": "6,000円相当／回・期間",
+   "url": "https://media.aupay.wallet.auone.jp/dominant/lp/202701_akita/"
   },
   {
    "pref": "茨城県",
@@ -183,6 +194,17 @@
    "end": "2026-12-28",
    "limit": "500ポイント／回・3,000ポイント／期間",
    "url": "https://service.smt.docomo.ne.jp/keitai_payment/campaign/dpay_ouen/hirakata_03/"
+  },
+  {
+   "pref": "大阪府",
+   "city": "枚方市",
+   "title": "大阪府枚方市",
+   "method": "au PAY",
+   "rate": 15.0,
+   "start": "2027-01-04",
+   "end": "2027-01-31",
+   "limit": "500円相当／回、3,000円相当／期間",
+   "url": "https://media.aupay.wallet.auone.jp/dominant/lp/202701_hirakata/"
   }
  ]
 }

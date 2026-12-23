@@ -10,7 +10,7 @@ updated: {{ generated_at }}
 
 {% for name, url in sources %}- [{{ name }}の自治体キャンペーン一覧]({{ url }})
 {% endfor %}
-トクコムのトップで**「現在地の自治体キャンペーンを反映」**を押すと、いる場所の市区町村で開催中のキャンペーンを、お店ごとの還元率の比較に反映できます。
+トクコムのトップで**「現在地の自治体キャンペーンを表示」**を押すと、いる場所の市区町村で開催中のキャンペーンを、お店の検索結果と一緒に確認できます。
 
 **注意**
 
@@ -34,7 +34,8 @@ updated: {{ generated_at }}
 - **状態**: {{ item.status }}
 - **期間**: {{ item.period }}
 - **還元率**: {{ item.rate }}
-{% if item.limit %}- **付与上限**: {{ item.limit }}
+{% if item.scope %}- **対象店舗**: {{ item.scope }}
+{% endif %}{% if item.limit %}- **付与上限**: {{ item.limit }}
 {% endif %}{% if item.note %}- **補足**: {{ item.note }}
 {% endif %}- **公式ページ**: [{{ item.title }}（{{ item.method }}）]({{ item.url }})
 {% endfor %}

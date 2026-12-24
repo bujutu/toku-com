@@ -825,11 +825,11 @@ function localCampaignNoteHtml(used, guide) {
   return localNoteBox("現在地の自治体キャンペーンを反映しています", used,
       "このお店も対象に含まれるキャンペーンです。例外の店舗もあるため、支払う前に店頭や決済アプリで確認してください。")
     + localNoteBox("このお店が対象なら、もっとお得", guide,
-      "対象店かどうか分からないため、上の順位には入れていません。大手チェーンは対象外のことや、還元率が低いことがあります。"
-      + "店頭のポスターか決済アプリ（PayPayなら「近くのおトク」）で確認してください。");
+      "上記の順位には反映してません。対象店舗かどうかを店頭のポスターか決済アプリ（PayPayなら「近くのおトク」）で確認してください。",
+      "local-note guide");
 }
 
-function localNoteBox(title, camps, text) {
+function localNoteBox(title, camps, text, className = "local-note") {
   if (camps.length === 0) return "";
   const items = camps.map(c => {
     const mName = (methods.find(m => m.id === c.methodId) || {}).name || c.method;
@@ -842,7 +842,7 @@ function localNoteBox(title, camps, text) {
     const link = c.url ? ` <a href="${escapeHtml(c.url)}" target="_blank" rel="noopener">公式ページ</a>` : "";
     return `<li>${escapeHtml(t)}${link}</li>`;
   }).join("");
-  return `<div class="local-note">`
+  return `<div class="${className}">`
     + `<div class="local-note-title">${PIN_SVG}${title}</div>`
     + `<ul>${items}</ul>`
     + `<div>${text}</div>`

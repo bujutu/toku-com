@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-23T01:55:11+09:00",
+ "updated": "2026-12-26T01:39:37+09:00",
  "sources": {
   "PayPay": "https://paypay.ne.jp/event/support-local/",
   "d払い": "https://service.smt.docomo.ne.jp/keitai_payment/campaign/dpay_ouen/",
@@ -107,50 +107,6 @@
    "url": "https://paypay.ne.jp/event/tochigi-sakura-city-20261201/"
   },
   {
-   "pref": "栃木県",
-   "city": "鹿沼市",
-   "title": "鹿沼市 第4弾",
-   "method": "PayPay",
-   "rate": 20.0,
-   "start": "2026-12-05",
-   "end": "2026-12-25",
-   "limit": "2,000ポイント／回および期間",
-   "url": "https://paypay.ne.jp/event/tochigi-kanuma-city-20261205/"
-  },
-  {
-   "pref": "栃木県",
-   "city": "鹿沼市",
-   "title": "栃木県 鹿沼市",
-   "method": "d払い",
-   "rate": 20.0,
-   "start": "2026-12-05",
-   "end": "2026-12-25",
-   "limit": "2,000ポイント／回・2,000ポイント／期間",
-   "url": "https://service.smt.docomo.ne.jp/keitai_payment/campaign/dpay_ouen/kanuma_04/"
-  },
-  {
-   "pref": "栃木県",
-   "city": "鹿沼市",
-   "title": "栃木県鹿沼市",
-   "method": "au PAY",
-   "rate": 20.0,
-   "start": "2026-12-05",
-   "end": "2026-12-25",
-   "limit": "2,000円相当／回・期間",
-   "url": "https://media.aupay.wallet.auone.jp/dominant/lp/202612_kanuma/"
-  },
-  {
-   "pref": "栃木県",
-   "city": "鹿沼市",
-   "title": "栃木県鹿沼市の対象店舗にて最大20％還元",
-   "method": "楽天ペイ",
-   "rate": 20.0,
-   "start": "2026-12-05",
-   "end": "2026-12-25",
-   "limit": "2,000ポイント／回・2,000ポイント／期間",
-   "url": "https://pay.rakuten.co.jp/campaign/2026/1205-kanuma/"
-  },
-  {
    "pref": "東京都",
    "city": "利島村",
    "title": "東京都 利島村",
@@ -205,6 +161,17 @@
    "end": "2027-01-31",
    "limit": "500円相当／回、3,000円相当／期間",
    "url": "https://media.aupay.wallet.auone.jp/dominant/lp/202701_hirakata/"
+  },
+  {
+   "pref": "福岡県",
+   "city": "みやま市",
+   "title": "みやま市 第4弾",
+   "method": "PayPay",
+   "rate": 20.0,
+   "start": "2027-02-01",
+   "end": "2027-02-28",
+   "limit": "1,000ポイント／回・3,000ポイント／期間",
+   "url": "https://paypay.ne.jp/notice/20261225/cp-jichitai/"
   }
  ]
 }

@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-26T01:39:37+09:00",
+ "updated": "2026-12-28T01:19:17+09:00",
  "sources": {
   "PayPay": "https://paypay.ne.jp/event/support-local/",
   "d払い": "https://service.smt.docomo.ne.jp/keitai_payment/campaign/dpay_ouen/",
@@ -50,50 +50,6 @@
    "end": "2027-02-13",
    "limit": "2,000ポイント／回・10,000ポイント／期間",
    "url": "https://paypay.ne.jp/notice/20261130/cp-jichitai/"
-  },
-  {
-   "pref": "茨城県",
-   "city": "稲敷市",
-   "title": "稲敷市",
-   "method": "PayPay",
-   "rate": 20.0,
-   "start": "2026-12-01",
-   "end": "2026-12-27",
-   "limit": "1,000ポイント／回・4,000ポイント／期間",
-   "url": "https://paypay.ne.jp/event/ibaraki-inashiki-city/"
-  },
-  {
-   "pref": "茨城県",
-   "city": "稲敷市",
-   "title": "茨城県 稲敷市",
-   "method": "d払い",
-   "rate": 20.0,
-   "start": "2026-12-01",
-   "end": "2026-12-27",
-   "limit": "1,000ポイント／回・4,000ポイント／期間",
-   "url": "https://service.smt.docomo.ne.jp/keitai_payment/campaign/dpay_ouen/inashiki_02/"
-  },
-  {
-   "pref": "茨城県",
-   "city": "稲敷市",
-   "title": "茨城県稲敷市",
-   "method": "au PAY",
-   "rate": 20.0,
-   "start": "2026-12-01",
-   "end": "2026-12-27",
-   "limit": "1,000円相当／回、大手・中小あわせて4,000円相当／期間",
-   "url": "https://media.aupay.wallet.auone.jp/dominant/lp/202612_inashiki/"
-  },
-  {
-   "pref": "茨城県",
-   "city": "稲敷市",
-   "title": "茨城県稲敷市の対象店舗にて最大20％還元",
-   "method": "楽天ペイ",
-   "rate": 20.0,
-   "start": "2026-12-01",
-   "end": "2026-12-27",
-   "limit": "1,000ポイント／回・4,000ポイント／期間",
-   "url": "https://pay.rakuten.co.jp/campaign/2026/1201-inashiki/"
   },
   {
    "pref": "栃木県",

@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-28T01:19:17+09:00",
+ "updated": "2026-12-29T05:08:18+09:00",
  "sources": {
   "PayPay": "https://paypay.ne.jp/event/support-local/",
   "d払い": "https://service.smt.docomo.ne.jp/keitai_payment/campaign/dpay_ouen/",
@@ -15,8 +15,8 @@
    "rate": 30.0,
    "start": "2027-01-04",
    "end": "2027-01-31",
-   "limit": "6,000ポイント／回・6,000ポイント／期間",
-   "url": "https://paypay.ne.jp/notice/20261113/cp-jichitai/"
+   "limit": "6,000ポイント／回および期間",
+   "url": "https://paypay.ne.jp/event/akita-akita-city-20270104/"
   },
   {
    "pref": "秋田県",
@@ -95,17 +95,6 @@
    "end": "2027-01-31",
    "limit": "2,500ポイント／回・5,000ポイント／月",
    "url": "https://paypay.ne.jp/event/yamanashi-uenohara-city-20261201/"
-  },
-  {
-   "pref": "大阪府",
-   "city": "枚方市",
-   "title": "大阪府 枚方市",
-   "method": "d払い",
-   "rate": 15.0,
-   "start": "2026-12-01",
-   "end": "2026-12-28",
-   "limit": "500ポイント／回・3,000ポイント／期間",
-   "url": "https://service.smt.docomo.ne.jp/keitai_payment/campaign/dpay_ouen/hirakata_03/"
   },
   {
    "pref": "大阪府",

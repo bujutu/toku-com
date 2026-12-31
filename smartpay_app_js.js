@@ -1084,7 +1084,7 @@ function openDialogFor(pickId) {
   const current = pickRate(p, loadCustomRates());
   dialogContent.innerHTML = `<strong>${escapeHtml(p.name)} の基本還元率</strong>`
     + `<div style="margin-top:8px; color:#555;">現在: ${current != null ? current + '%（設定中）' : '未設定（トクコムのデータを使用）'}</div>`
-    + `<div style="margin-top:6px; font-size:12px; color:#666;">通常の還元率です。アプリの還元率の方が高いお店（特典のあるお店など）では、そちらを使います。</div>`;
+    + `<div style="margin-top:6px; font-size:12px; color:#666;">通常の還元率です。トクコムの還元率の方が高いお店（特典のあるお店など）では、そちらを使います。</div>`;
   dialogInput.value = current != null ? String(current) : "";
   overlay.classList.remove("hidden");
   dialog.classList.remove("hidden");
@@ -1791,7 +1791,7 @@ function updateEntryScope(keepChoice) {
   if (entryBaseRate == null) { setEntryScope("store"); return; }
   const name = methodDisplayName(methodId);
   const count = countStoresWithRate(methodId, entryBaseRate);
-  entryCurrent.textContent = `アプリの表示: ${name} ${entryBaseRate}%`;
+  entryCurrent.textContent = `トクコムの表示: ${name} ${entryBaseRate}%`;
   entryScopeRateLabel.textContent = `${name} が ${entryBaseRate}% のお店すべて（${count}店）`;
   if (!keepChoice) setEntryScope("store");
 }
@@ -1826,7 +1826,7 @@ function openEntryDialog(entry, store) {
     entryBaseRate = entry.baseRate;
     entryScopeWrap.classList.remove("hidden");
     const name = methodDisplayName(entry.methodId);
-    entryCurrent.textContent = `登録時のアプリの表示: ${name} ${entry.baseRate}%`;
+    entryCurrent.textContent = `登録時のトクコムの表示: ${name} ${entry.baseRate}%`;
     entryScopeRateLabel.textContent = `${name} が ${entry.baseRate}% のお店すべて（${countStoresWithRate(entry.methodId, entry.baseRate)}店）`;
     setEntryScope("rate");
   }
@@ -2035,8 +2035,8 @@ async function runAppUpdate(setStatus) {
     await refreshData();
     // 6) 新しいアプリで開き直す（画面に出ているのは古い版のままなので）
     setStatus(offlineDataDate
-      ? "アプリは更新しましたが、還元率データを取得できませんでした。再読み込みします…"
-      : "アプリと還元率データを更新しました。再読み込みします…");
+      ? "トクコムは更新しましたが、還元率データを取得できませんでした。再読み込みします…"
+      : "トクコムと還元率データを更新しました。再読み込みします…");
     setTimeout(() => location.reload(), offlineDataDate ? 2500 : 800);
   } catch (e) {
     setStatus("エラーが発生しました: " + e);

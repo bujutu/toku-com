@@ -72,7 +72,7 @@
       { key: "howto", href: "/how-to.html", label: "使い方" }
     ],
     [
-      { key: "update", action: "update", label: "アップデート", desc: "アプリと還元率データを最新にする", sub: true },
+      { key: "update", action: "update", label: "アップデート", desc: "トクコムと還元率データを更新する", sub: true },
       { key: "share", action: "share", label: "還元率を共有する", desc: "知っている還元率を運営者に送る", sub: true }
     ]
   ];

@@ -245,7 +245,7 @@
       // iPhone・iPad では、ホーム画面に追加したアプリと Safari の保存場所が別なので注意を出す
       const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
       qrBox.innerHTML = `<img alt="バックアップ用QRコード" src="${qr.createDataURL(4, 4)}">` +
-        (ios ? `<p class="hint">「ホーム画面に追加」したトクコムを新しい iPhone でも使う場合は、読み取ると Safari で開くため、アプリには入りません。アプリの中の「読み込む」でコードを貼り付けてください。</p>` : "");
+        (ios ? `<p class="hint">「ホーム画面に追加」したトクコムを新しい iPhone でも使う場合は、読み取ると Safari で開くため、ホーム画面のトクコムには入りません。ホーム画面から開いて「読み込む」でコードを貼り付けてください。</p>` : "");
     } catch (e) {
       qrBox.innerHTML = `<p class="hint">QRコードを表示できませんでした。通信できる場所でもう一度お試しください。</p>`;
     }

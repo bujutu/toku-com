@@ -80,7 +80,7 @@ description: 自動車税は、クレジットカードで払うと手数料が�
 | イオンカード | 0.5% | 0.5% ※2 | -108円 | [0.5%](https://www.aeon.co.jp/inquiry/public_fee/) |
 | ビューカード | 0.5% | 0.5% ※2 | -108円 | [0.5%](https://www.jreast.co.jp/card/guide/public.html) |
 | セブンカード・プラス | 0.5% | 0.5% ※2 | -108円 | [0.5%](https://www.7card.co.jp/point/save.html) |
-| dカード | 0.5%（2026年12月までは1%） | [0.5%](https://dcard.docomo.ne.jp/std/info/correction20251101.html) | -108円 | 0.5% |
+| dカード | 0.5%（2027年1月3日までは1%） | [0.5%](https://dcard.docomo.ne.jp/std/info/correction20251101.html) | -108円 | 0.5% |
 | PayPayカード | 1% | **[0.5%](https://www.paypay-card.co.jp/service/benefit/point/)** | -108円 | 0.5% |
 | アメックス（アメリカン・エキスプレス発行） | 1% | **[0.5%](https://www.americanexpress.com/ja-jp/point/exception/)** | -108円 | 0.5% |
 | セゾンカード | 0.5% | **[0.25%](https://faq.saisoncard.co.jp/saison/detail?site=OA5LHO14&id=1392)** | -198円 | 0.25% |

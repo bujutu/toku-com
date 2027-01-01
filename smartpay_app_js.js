@@ -749,8 +749,8 @@ function localErrorKind(e) {
 
 // コンビニ（自治体キャンペーンでは対象外のことがほとんど）
 const CONVENIENCE_RE = /^(セブン[-・]?イレブン|ファミリーマート|ローソン|ナチュラルローソン|ミニストップ|デイリーヤマザキ|ニューデイズ|newdays|ポプラ|生活彩家|セイコーマート|ハマナスクラブ|ハセガワストア|タイエー)/i;
-// 店頭で払わないもの（ネット・モバイルオーダー・自販機・鉄道）。場所を限ったキャンペーンの対象にならない
-const NOT_LOCAL_RE = /オンライン|モバイルオーダー|eGift|自販機|ジハンピ|^(App Store|Google Play|amazon|楽天市場|Qoo10|U-NEXT|Hulu|ディズニープラス|メルカリ|Uber Eats|コミックシーモア|KKday|スポーツくじ|JR東日本|東京メトロ|相模鉄道|みなとみらい線|横浜市営地下鉄|つくばエクスプレス|ゆりかもめ)|^(都営|東急|小田急|京王|京急|西武|東武)線$/i;
+// 店頭で払わないもの（ネット・モバイルオーダー・自販機・鉄道・公共料金）。場所を限ったキャンペーンの対象にならない
+const NOT_LOCAL_RE = /オンライン|モバイルオーダー|eGift|自販機|ジハンピ|^公共料金|^(App Store|Google Play|amazon|楽天市場|Qoo10|U-NEXT|Hulu|ディズニープラス|メルカリ|Uber Eats|コミックシーモア|KKday|スポーツくじ|JR東日本|東京メトロ|相模鉄道|みなとみらい線|横浜市営地下鉄|つくばエクスプレス|ゆりかもめ)|^(都営|東急|小田急|京王|京急|西武|東武)線$/i;
 const isConvenience = name => CONVENIENCE_RE.test(String(name || "").normalize("NFKC").trim());
 const isNotLocal = name => NOT_LOCAL_RE.test(String(name || "").normalize("NFKC").trim());
 
